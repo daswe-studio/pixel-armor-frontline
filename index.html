@@ -1,0 +1,5389 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#101812">
+  <title>像素装甲战线</title>
+  
+  <script src="dist/phaser.min.js"></script>
+  <style>
+    @font-face {
+      font-family: 'PixelDisplay';
+      src: url('assets/fonts/Silkscreen-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: 'TacMono';
+      src: url('assets/fonts/SpaceMono-Bold.ttf') format('truetype');
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+
+    :root {
+      --bg-plate: rgba(16, 21, 18, 0.9);
+      --bg-plate-strong: rgba(12, 16, 14, 0.95);
+      --bg-card: rgba(24, 31, 26, 0.94);
+      --border-olive: #566650;
+      --border-bright: #98b288;
+      --accent-amber: #f2a93b;
+      --accent-amber-soft: rgba(242, 169, 59, 0.18);
+      --accent-blue: #46a8ff;
+      --accent-red: #f0544f;
+      --accent-green: #69d96b;
+      --text-main: #f0f3eb;
+      --text-dim: #a9b5a2;
+      --font-ui: 'PixelDisplay', 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      --font-num: 'TacMono', 'PixelDisplay', monospace;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-right: env(safe-area-inset-right, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+      --safe-left: env(safe-area-inset-left, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      background: #141816;
+      color: var(--text-main);
+      font-family: var(--font-ui);
+    }
+
+    #game-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100dvh;
+      overflow: hidden;
+      touch-action: none;
+    }
+
+    #game-container canvas {
+      display: block;
+      touch-action: none;
+      image-rendering: pixelated;
+    }
+
+    #ui-root {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      font-family: var(--font-ui);
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
+    /* Unified Pixel Icon */
+    .px-icon {
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      display: inline-block;
+      vertical-align: middle;
+      image-rendering: pixelated;
+    }
+
+    .px-icon-sm {
+      width: 13px;
+      height: 13px;
+      flex-shrink: 0;
+      display: inline-block;
+      vertical-align: middle;
+      image-rendering: pixelated;
+    }
+
+    .px-icon-lg {
+      width: 18px;
+      height: 18px;
+      flex-shrink: 0;
+      display: inline-block;
+      vertical-align: middle;
+      image-rendering: pixelated;
+    }
+
+    /* ================= TITLE SCREEN (PIXEL LOGO + 3 INDEPENDENT TABS) ================= */
+    #title-screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      padding:
+        max(14px, calc(var(--safe-top) + 8px))
+        max(18px, calc(var(--safe-right) + 12px))
+        max(14px, calc(var(--safe-bottom) + 8px))
+        max(18px, calc(var(--safe-left) + 12px));
+      background: linear-gradient(180deg, rgba(10, 14, 12, 0.82) 0%, rgba(10, 14, 12, 0.36) 46%, rgba(10, 14, 12, 0.88) 100%);
+      pointer-events: auto;
+      overflow-y: auto;
+      gap: 12px;
+    }
+
+    /* Top Pixel-Art Game Logo */
+    .title-header {
+      width: min(880px, 100%);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .pixel-logo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .pixel-logo-emblem {
+      position: relative;
+      width: 58px;
+      height: 46px;
+      background: linear-gradient(180deg, #273325 0%, #161d17 100%);
+      border: 2px solid var(--accent-amber);
+      box-shadow:
+        inset 0 0 0 2px #141915,
+        0 4px 0 #101511,
+        0 6px 16px rgba(0, 0, 0, 0.6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .pixel-logo-emblem::before,
+    .pixel-logo-emblem::after {
+      content: '';
+      position: absolute;
+      width: 5px;
+      height: 5px;
+      background: var(--accent-amber);
+    }
+
+    .pixel-logo-emblem::before {
+      top: -2px;
+      left: -2px;
+    }
+
+    .pixel-logo-emblem::after {
+      bottom: -2px;
+      right: -2px;
+    }
+
+    .pixel-logo-svg {
+      width: 46px;
+      height: 32px;
+      display: block;
+      image-rendering: pixelated;
+    }
+
+    .pixel-logo-text {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 3px;
+    }
+
+    .title-main {
+      font-size: clamp(22px, 3.2vw, 34px);
+      font-weight: 900;
+      letter-spacing: 4px;
+      color: #f8faf4;
+      text-shadow:
+        2px 2px 0 #263224,
+        4px 4px 0 #101511,
+        0 6px 16px rgba(0, 0, 0, 0.85);
+      line-height: 1.08;
+    }
+
+    .title-subrow {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .title-badge {
+      display: inline-block;
+      padding: 2px 7px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      color: #161a14;
+      background: var(--accent-amber);
+      line-height: 1.2;
+    }
+
+    .title-en {
+      font-family: var(--font-num);
+      font-size: 10px;
+      letter-spacing: 2px;
+      color: var(--border-bright);
+    }
+
+    .header-right-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+    }
+
+    .profile-badge {
+      font-family: var(--font-ui);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 10px 4px 5px;
+      background: rgba(15, 21, 17, 0.94);
+      border: 2px solid var(--border-olive);
+      color: var(--text-main);
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      transition: border-color 0.12s ease, background 0.12s ease;
+    }
+
+    .profile-badge:hover {
+      border-color: var(--accent-amber);
+      background: rgba(34, 42, 32, 0.96);
+    }
+
+    .profile-badge-avatar {
+      width: 30px;
+      height: 30px;
+      border: 1px solid var(--accent-amber);
+      background: #141a15;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .profile-badge-avatar .avatar-svg {
+      width: 26px;
+      height: 26px;
+      display: block;
+      image-rendering: pixelated;
+    }
+
+    .profile-badge-meta {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      min-width: 78px;
+    }
+
+    .profile-badge-top {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+
+    .profile-lv-pill {
+      font-family: var(--font-num);
+      font-size: 10px;
+      font-weight: 800;
+      color: #161a14;
+      background: var(--accent-amber);
+      padding: 1px 4px;
+      line-height: 1.1;
+    }
+
+    .profile-badge-xp {
+      width: 100%;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.12);
+      border: 1px solid rgba(155, 179, 140, 0.35);
+      overflow: hidden;
+    }
+
+    .profile-badge-xp-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #69d96b, #f2a93b);
+      transition: width 0.25s ease;
+    }
+
+    .lobby-summary-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #ffe5a3;
+      background: rgba(15, 21, 17, 0.92);
+      border: 2px solid var(--border-olive);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+      white-space: nowrap;
+    }
+
+    .lobby-summary-pill .pill-dot {
+      width: 7px;
+      height: 7px;
+      background: var(--accent-green);
+      box-shadow: 0 0 6px var(--accent-green);
+      flex-shrink: 0;
+    }
+
+    /* ================= DYNAMIC PIXEL-ART MAIN MENU ================= */
+    #title-screen[data-title-view="home"] {
+      justify-content: space-between;
+      align-items: center;
+      padding:
+        max(20px, calc(var(--safe-top) + 12px))
+        max(24px, calc(var(--safe-right) + 14px))
+        max(20px, calc(var(--safe-bottom) + 12px))
+        max(24px, calc(var(--safe-left) + 14px));
+      background:
+        radial-gradient(ellipse at 68% 50%, rgba(10, 14, 12, 0.08) 0%, rgba(10, 14, 12, 0.62) 72%, rgba(8, 11, 9, 0.88) 100%),
+        linear-gradient(90deg, rgba(9, 13, 11, 0.9) 0%, rgba(10, 14, 12, 0.68) 36%, rgba(10, 14, 12, 0.16) 72%, rgba(10, 14, 12, 0.42) 100%);
+    }
+
+    #title-screen[data-title-view="home"] .title-header {
+      width: min(1160px, 100%);
+    }
+
+    #title-screen[data-title-view="home"] .lobby-summary-pill {
+      display: none;
+    }
+
+    #title-screen[data-title-view="home"] .command-deck,
+    #title-screen[data-title-view="home"] #about-deck {
+      display: none;
+    }
+
+    #title-screen[data-title-view="subpage"] #main-menu-home,
+    #title-screen[data-title-view="subpage"] .mm-atmosphere,
+    #title-screen[data-title-view="subpage"] #about-deck {
+      display: none;
+    }
+
+    #title-screen[data-title-view="about"] #main-menu-home,
+    #title-screen[data-title-view="about"] .mm-atmosphere,
+    #title-screen[data-title-view="about"] .lobby-summary-pill,
+    #title-screen[data-title-view="about"] .command-deck:not(#about-deck) {
+      display: none;
+    }
+
+    #about-deck {
+      width: min(760px, 100%);
+    }
+
+    .about-sections {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: 4px 0 2px;
+    }
+
+    .about-section-card {
+      background: var(--bg-card);
+      border: 2px solid var(--border-olive);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .about-section-head {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      color: var(--accent-amber);
+    }
+
+    .about-section-head::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: rgba(152, 178, 136, 0.28);
+    }
+
+    .about-field-box {
+      width: 100%;
+      min-height: 64px;
+      padding: 10px 12px;
+      background: rgba(11, 15, 13, 0.86);
+      border: 1px dashed rgba(152, 178, 136, 0.4);
+      color: var(--text-main);
+      font-size: 13px;
+      line-height: 1.6;
+      word-break: break-word;
+    }
+
+    .about-field-box.about-field-intro {
+      min-height: 108px;
+    }
+
+    .about-field-box.about-field-dev {
+      min-height: 68px;
+    }
+
+    .about-field-box.about-field-git {
+      min-height: 52px;
+      font-family: var(--font-num);
+    }
+
+    /* Subtle pixel scanlines & drifting ember sparks behind menu */
+    .mm-atmosphere {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 0;
+    }
+
+    .mm-scanlines {
+      position: absolute;
+      inset: 0;
+      background: repeating-linear-gradient(
+        180deg,
+        rgba(0, 0, 0, 0) 0px,
+        rgba(0, 0, 0, 0) 3px,
+        rgba(0, 0, 0, 0.12) 3px,
+        rgba(0, 0, 0, 0.12) 4px
+      );
+      opacity: 0.55;
+    }
+
+    .mm-spark {
+      position: absolute;
+      width: 4px;
+      height: 4px;
+      background: var(--accent-amber);
+      box-shadow: 0 0 6px rgba(242, 169, 59, 0.8);
+      opacity: 0;
+      animation: mmSparkDrift 6.5s linear infinite;
+    }
+
+    .mm-spark.s1 { left: 12%; bottom: -8px; animation-delay: 0s; animation-duration: 7.2s; }
+    .mm-spark.s2 { left: 28%; bottom: -8px; animation-delay: 1.4s; animation-duration: 5.8s; background: #ffd87a; }
+    .mm-spark.s3 { left: 46%; bottom: -8px; animation-delay: 2.8s; animation-duration: 8.1s; width: 3px; height: 3px; }
+    .mm-spark.s4 { left: 66%; bottom: -8px; animation-delay: 0.8s; animation-duration: 6.4s; background: #ff8c3a; }
+    .mm-spark.s5 { left: 82%; bottom: -8px; animation-delay: 3.6s; animation-duration: 7.5s; width: 3px; height: 3px; }
+    .mm-spark.s6 { left: 91%; bottom: -8px; animation-delay: 2.1s; animation-duration: 6.1s; }
+
+    @keyframes mmSparkDrift {
+      0% { transform: translate(0, 0); opacity: 0; }
+      14% { opacity: 0.75; }
+      78% { opacity: 0.45; }
+      100% { transform: translate(42px, -78vh); opacity: 0; }
+    }
+
+    #title-screen > .title-header,
+    #title-screen > #main-menu-home,
+    #title-screen > .command-deck {
+      position: relative;
+      z-index: 1;
+    }
+
+    #main-menu-home {
+      width: min(1160px, 100%);
+      flex: 1;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 24px;
+      padding: 8px 0 4px;
+    }
+
+    .mm-nav-column {
+      width: min(360px, 100%);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: auto;
+      margin-top: auto;
+    }
+
+    .mm-nav-kicker {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-num);
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      color: var(--border-bright);
+      padding-left: 2px;
+      text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8);
+    }
+
+    .mm-nav-kicker::before {
+      content: '';
+      width: 10px;
+      height: 4px;
+      background: var(--accent-amber);
+      display: inline-block;
+    }
+
+    .mm-nav-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .mm-btn {
+      position: relative;
+      font-family: var(--font-ui);
+      width: 100%;
+      min-height: 56px;
+      padding: 9px 14px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-align: left;
+      color: var(--text-main);
+      background: rgba(16, 22, 18, 0.9);
+      border: 2px solid var(--border-olive);
+      box-shadow:
+        inset 0 0 0 1px rgba(255, 255, 255, 0.05),
+        0 4px 0 #0d120e,
+        0 8px 18px rgba(0, 0, 0, 0.55);
+      cursor: pointer;
+      transition: transform 0.1s ease, border-color 0.12s ease, background 0.12s ease, box-shadow 0.12s ease;
+    }
+
+    .mm-btn::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 4px;
+      background: var(--border-olive);
+      transition: background 0.12s ease;
+    }
+
+    .mm-btn:hover:not(:disabled),
+    .mm-btn:focus-visible:not(:disabled) {
+      transform: translateX(5px);
+      border-color: var(--accent-amber);
+      background: rgba(30, 39, 30, 0.96);
+      outline: none;
+    }
+
+    .mm-btn:hover:not(:disabled)::before,
+    .mm-btn:focus-visible:not(:disabled)::before {
+      background: var(--accent-amber);
+    }
+
+    .mm-btn:active:not(:disabled) {
+      transform: translate(3px, 2px);
+      box-shadow:
+        inset 0 0 0 1px rgba(255, 255, 255, 0.05),
+        0 2px 0 #0d120e,
+        0 4px 10px rgba(0, 0, 0, 0.5);
+    }
+
+    .mm-btn:disabled {
+      opacity: 0.62;
+      cursor: not-allowed;
+    }
+
+    .mm-btn-icon {
+      width: 34px;
+      height: 34px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(10, 14, 11, 0.85);
+      border: 1px solid rgba(152, 178, 136, 0.45);
+      color: var(--border-bright);
+    }
+
+    .mm-btn:hover:not(:disabled) .mm-btn-icon,
+    .mm-btn:focus-visible:not(:disabled) .mm-btn-icon {
+      border-color: var(--accent-amber);
+      color: var(--accent-amber);
+    }
+
+    .mm-btn-body {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .mm-btn-title {
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      line-height: 1.15;
+      color: #f6faf2;
+    }
+
+    .mm-btn-sub {
+      font-size: 11px;
+      color: var(--text-dim);
+      line-height: 1.25;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .mm-btn-arrow {
+      font-family: var(--font-num);
+      font-size: 13px;
+      color: var(--border-olive);
+      flex-shrink: 0;
+      transition: transform 0.12s ease, color 0.12s ease;
+    }
+
+    .mm-btn:hover:not(:disabled) .mm-btn-arrow,
+    .mm-btn:focus-visible:not(:disabled) .mm-btn-arrow {
+      color: var(--accent-amber);
+      transform: translateX(3px);
+    }
+
+    /* Primary Highlighted CTA: 继续游戏 */
+    .mm-btn.mm-btn-primary {
+      min-height: 64px;
+      background: linear-gradient(180deg, rgba(66, 52, 22, 0.95) 0%, rgba(36, 28, 14, 0.96) 100%);
+      border: 2px solid var(--accent-amber);
+      box-shadow:
+        inset 0 0 0 1px rgba(255, 226, 150, 0.25),
+        0 4px 0 #1a1308,
+        0 10px 24px rgba(0, 0, 0, 0.65);
+    }
+
+    .mm-btn.mm-btn-primary::before {
+      width: 5px;
+      background: #ffd466;
+    }
+
+    .mm-btn.mm-btn-primary .mm-btn-icon {
+      background: var(--accent-amber);
+      border-color: #ffe399;
+      color: #161a14;
+    }
+
+    .mm-btn.mm-btn-primary .mm-btn-title {
+      font-size: 18px;
+      color: #fff6dc;
+      text-shadow: 0 2px 0 rgba(0, 0, 0, 0.6);
+    }
+
+    .mm-btn.mm-btn-primary .mm-btn-sub {
+      color: #f3d28c;
+    }
+
+    .mm-btn.mm-btn-primary .mm-btn-arrow {
+      color: #ffd466;
+    }
+
+    .mm-btn.mm-btn-primary:hover:not(:disabled),
+    .mm-btn.mm-btn-primary:focus-visible:not(:disabled) {
+      background: linear-gradient(180deg, rgba(84, 65, 26, 0.98) 0%, rgba(46, 35, 16, 0.98) 100%);
+      border-color: #ffe08a;
+    }
+
+    /* Right-Bottom Live Battlefield Readout */
+    .mm-live-panel {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 8px;
+      max-width: 380px;
+    }
+
+    .mm-live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      background: rgba(12, 17, 14, 0.86);
+      border: 2px solid var(--border-olive);
+      font-size: 12px;
+      font-weight: 700;
+      color: #e6efe1;
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.5);
+    }
+
+    .mm-live-dot {
+      width: 8px;
+      height: 8px;
+      background: var(--accent-green);
+      box-shadow: 0 0 8px var(--accent-green);
+      animation: mmLivePulse 1.8s ease-in-out infinite;
+      flex-shrink: 0;
+    }
+
+    @keyframes mmLivePulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+
+    .mm-live-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .mm-mini-btn {
+      font-family: var(--font-ui);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      min-height: 36px;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-main);
+      background: rgba(15, 21, 17, 0.88);
+      border: 2px solid var(--border-olive);
+      cursor: pointer;
+      transition: border-color 0.12s ease, background 0.12s ease;
+    }
+
+    .mm-mini-btn:hover {
+      border-color: var(--accent-amber);
+      background: rgba(30, 38, 30, 0.95);
+    }
+
+    /* Sub-page Top Navigation Bar with Back to Main Menu */
+    .subpage-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid rgba(152, 178, 136, 0.25);
+    }
+
+    .btn-back-menu {
+      font-family: var(--font-ui);
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 7px 14px;
+      min-height: 38px;
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      color: #fff6de;
+      background: rgba(28, 36, 28, 0.96);
+      border: 2px solid var(--border-bright);
+      box-shadow: 0 3px 0 #0e130f;
+      cursor: pointer;
+      transition: border-color 0.12s ease, background 0.12s ease, transform 0.1s ease;
+    }
+
+    .btn-back-menu:hover,
+    .btn-back-menu:focus-visible {
+      border-color: var(--accent-amber);
+      background: rgba(46, 54, 40, 0.98);
+      outline: none;
+    }
+
+    .btn-back-menu:active {
+      transform: translateY(1px);
+    }
+
+    .subpage-title {
+      font-size: 14px;
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      color: var(--accent-amber);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .subpage-title-sep {
+      color: var(--border-olive);
+    }
+
+    /* Main Command Deck */
+    .command-deck {
+      width: min(880px, 100%);
+      background: var(--bg-plate);
+      border: 2px solid var(--border-olive);
+      box-shadow:
+        inset 0 0 0 1px rgba(255, 255, 255, 0.05),
+        0 14px 36px rgba(0, 0, 0, 0.7);
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* 4 Independent Tabs (Always Visible) */
+    .lobby-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .lobby-tab-btn {
+      font-family: var(--font-ui);
+      font-size: 14px;
+      font-weight: 800;
+      color: var(--text-dim);
+      background: rgba(22, 28, 24, 0.94);
+      border: 2px solid var(--border-olive);
+      padding: 9px 12px;
+      min-height: 44px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+    }
+
+    .lobby-tab-btn:hover {
+      border-color: var(--border-bright);
+      color: var(--text-main);
+    }
+
+    .lobby-tab-btn.active {
+      border-color: var(--accent-amber);
+      background: var(--accent-amber-soft);
+      color: #fff8e6;
+      box-shadow: inset 0 -3px 0 var(--accent-amber);
+    }
+
+    .lobby-tab-btn .px-icon {
+      color: var(--border-bright);
+    }
+
+    .lobby-tab-btn.active .px-icon {
+      color: var(--accent-amber);
+    }
+
+    .lobby-tab-tag {
+      font-family: var(--font-num);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent-amber);
+      background: rgba(12, 16, 14, 0.72);
+      border: 1px solid rgba(242, 169, 59, 0.35);
+      padding: 1px 6px;
+      white-space: nowrap;
+    }
+
+    /* Independent Tab Stage */
+    .lobby-stage {
+      width: 100%;
+    }
+
+    .lobby-panel {
+      display: none;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .lobby-panel.tab-active {
+      display: flex;
+    }
+
+    /* ================= TAB 1: TANK SELECTION ================= */
+    .tank-spotlight {
+      display: grid;
+      grid-template-columns: minmax(220px, 270px) minmax(0, 1fr);
+      gap: 16px;
+      align-items: stretch;
+      background: rgba(14, 20, 16, 0.94);
+      border: 2px solid rgba(242, 169, 59, 0.6);
+      padding: 12px 14px;
+      box-shadow: inset 0 0 24px rgba(0, 0, 0, 0.45);
+    }
+
+    /* Enlarged Dynamic Tank Showcase */
+    .spotlight-preview {
+      position: relative;
+      min-height: 158px;
+      background:
+        linear-gradient(rgba(155, 179, 140, 0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(155, 179, 140, 0.08) 1px, transparent 1px),
+        radial-gradient(circle at 50% 52%, rgba(94, 120, 86, 0.32), rgba(10, 14, 12, 0.96) 76%);
+      background-size: 16px 16px, 16px 16px, 100% 100%;
+      border: 2px solid var(--border-olive);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .spotlight-preview::before {
+      content: '';
+      position: absolute;
+      width: 126px;
+      height: 126px;
+      border-radius: 50%;
+      border: 1px dashed rgba(242, 169, 59, 0.32);
+      animation: radar-spin 16s linear infinite;
+      pointer-events: none;
+    }
+
+    .spotlight-corner {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      border-color: var(--accent-amber);
+      border-style: solid;
+      pointer-events: none;
+    }
+    .spotlight-corner.tl { top: 6px; left: 6px; border-width: 2px 0 0 2px; }
+    .spotlight-corner.tr { top: 6px; right: 6px; border-width: 2px 2px 0 0; }
+    .spotlight-corner.bl { bottom: 6px; left: 6px; border-width: 0 0 2px 2px; }
+    .spotlight-corner.br { bottom: 6px; right: 6px; border-width: 0 2px 2px 0; }
+
+    .spotlight-bay-tag {
+      position: absolute;
+      top: 6px;
+      left: 18px;
+      font-family: var(--font-num);
+      font-size: 10px;
+      letter-spacing: 1px;
+      color: var(--border-bright);
+      background: rgba(12, 16, 14, 0.78);
+      padding: 1px 5px;
+      pointer-events: none;
+    }
+
+    .spotlight-status-tag {
+      position: absolute;
+      bottom: 6px;
+      right: 14px;
+      font-family: var(--font-num);
+      font-size: 10px;
+      color: var(--accent-green);
+      background: rgba(12, 16, 14, 0.82);
+      padding: 1px 5px;
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .spotlight-angle-tag {
+      position: absolute;
+      top: 6px;
+      right: 14px;
+      font-family: var(--font-num);
+      font-size: 10px;
+      letter-spacing: 1px;
+      color: var(--accent-amber);
+      background: rgba(12, 16, 14, 0.82);
+      border: 1px solid rgba(242, 169, 59, 0.35);
+      padding: 1px 5px;
+      pointer-events: none;
+      z-index: 3;
+    }
+
+    .spotlight-canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      min-height: 162px;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+      position: relative;
+      z-index: 2;
+    }
+
+    .spotlight-canvas.dragging {
+      cursor: grabbing;
+    }
+
+    .spotlight-controls {
+      position: absolute;
+      left: 10px;
+      bottom: 6px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      z-index: 4;
+    }
+
+    .spotlight-ctrl-btn {
+      font-family: var(--font-num), 'Noto Sans SC', sans-serif;
+      font-size: 10px;
+      font-weight: 700;
+      line-height: 1;
+      padding: 4px 6px;
+      min-width: 24px;
+      min-height: 22px;
+      background: rgba(14, 20, 16, 0.88);
+      color: var(--text-main);
+      border: 1px solid var(--border-olive);
+      cursor: pointer;
+      transition: background 0.12s, border-color 0.12s, color 0.12s;
+    }
+
+    .spotlight-ctrl-btn:hover {
+      border-color: var(--accent-amber);
+      color: var(--accent-amber);
+      background: rgba(34, 44, 34, 0.94);
+    }
+
+    .spotlight-ctrl-btn.active {
+      border-color: var(--accent-amber);
+      color: #111612;
+      background: var(--accent-amber);
+    }
+
+    @keyframes radar-spin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    .spotlight-info {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      gap: 8px;
+      min-width: 0;
+    }
+
+    .spotlight-head {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .spotlight-name {
+      font-size: 20px;
+      font-weight: 900;
+      color: #ffffff;
+      letter-spacing: 1px;
+    }
+
+    .spotlight-role {
+      font-size: 12px;
+      font-weight: 800;
+      color: #161a14;
+      background: var(--accent-amber);
+      padding: 2px 8px;
+    }
+
+    .spotlight-desc {
+      font-size: 13px;
+      line-height: 1.45;
+      color: #c8d3c2;
+    }
+
+    /* 4 Stats ONLY in Selected Tank Detail */
+    .spotlight-stats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px 16px;
+      margin-top: 2px;
+      padding-top: 8px;
+      border-top: 1px solid rgba(155, 179, 140, 0.22);
+    }
+
+    .stat-row {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+
+    .stat-row .px-icon-sm {
+      color: var(--accent-amber);
+    }
+
+    .stat-row .stat-lbl {
+      width: 28px;
+      flex-shrink: 0;
+      color: var(--text-main);
+      font-weight: 700;
+    }
+
+    .stat-row .stat-val {
+      font-family: var(--font-num);
+      font-size: 12px;
+      font-weight: 700;
+      color: #ffe39e;
+      width: 24px;
+      text-align: right;
+      flex-shrink: 0;
+    }
+
+    .stat-track {
+      flex: 1;
+      height: 8px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(155, 179, 140, 0.35);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .stat-fill {
+      height: 100%;
+      background: repeating-linear-gradient(
+        90deg,
+        #f2a93b 0px,
+        #f2a93b 6px,
+        #1c241e 6px,
+        #1c241e 8px
+      );
+      transition: width 0.22s ease;
+    }
+
+    /* Simplified 6 Tank Cards: Thumbnail + Name + Role ONLY */
+    .tank-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .tank-card {
+      font-family: var(--font-ui);
+      color: var(--text-main);
+      background: var(--bg-card);
+      border: 2px solid var(--border-olive);
+      padding: 8px 10px;
+      min-height: 58px;
+      cursor: pointer;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      transition: border-color 0.12s ease, background 0.12s ease, transform 0.08s ease;
+    }
+
+    .tank-card:hover {
+      border-color: var(--border-bright);
+      background: rgba(34, 44, 36, 0.96);
+    }
+
+    .tank-card:active {
+      transform: translateY(1px);
+    }
+
+    .tank-card.selected {
+      border-color: var(--accent-amber);
+      background: rgba(74, 60, 26, 0.52);
+      box-shadow: inset 0 0 0 1px var(--accent-amber);
+    }
+
+    .tank-preview {
+      position: relative;
+      width: 54px;
+      height: 40px;
+      flex-shrink: 0;
+      background: rgba(12, 16, 14, 0.88);
+      border: 1px solid var(--border-olive);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .tank-card.selected .tank-preview {
+      border-color: rgba(242, 169, 59, 0.75);
+    }
+
+    .tank-preview .tank-preview-hull {
+      width: 42px;
+      height: auto;
+      image-rendering: pixelated;
+    }
+
+    .tank-preview .tank-preview-turret {
+      position: absolute;
+      width: 42px;
+      height: auto;
+      left: 54%;
+      top: 50%;
+      transform: translate(-45%, -50%);
+      image-rendering: pixelated;
+    }
+
+    .tank-head-text {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .tank-name {
+      font-size: 13px;
+      font-weight: 800;
+      color: #fff;
+      line-height: 1.15;
+    }
+
+    .tank-role {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent-amber);
+      line-height: 1.1;
+    }
+
+    /* ================= TAB 2: MAP & MODE CONFIG ================= */
+    .map-config-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      align-items: start;
+    }
+
+    .config-col {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .config-section {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .config-label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--border-bright);
+      letter-spacing: 0.8px;
+    }
+
+    .config-label .px-icon-sm {
+      color: var(--accent-amber);
+    }
+
+    .chip-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .chip-grid-2 {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .chip-grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .tac-btn {
+      font-family: var(--font-ui);
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+      background: rgba(28, 36, 30, 0.94);
+      border: 2px solid var(--border-olive);
+      padding: 7px 8px;
+      min-height: 44px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      text-align: center;
+      transition: transform 0.08s ease, border-color 0.12s ease, background 0.12s ease;
+    }
+
+    .tac-btn:hover {
+      border-color: var(--border-bright);
+      background: rgba(40, 52, 42, 0.96);
+    }
+
+    .tac-btn:active {
+      transform: translateY(1px);
+    }
+
+    .tac-btn.active {
+      border-color: var(--accent-amber);
+      background: rgba(242, 169, 59, 0.22);
+      color: #fff8e6;
+      box-shadow: inset 0 0 0 1px var(--accent-amber);
+    }
+
+    .tac-btn-row {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+    }
+
+    .tac-btn .px-icon-sm {
+      color: var(--border-bright);
+    }
+
+    .tac-btn.active .px-icon-sm {
+      color: var(--accent-amber);
+    }
+
+    .chip-main {
+      font-size: 13px;
+      font-weight: 800;
+      line-height: 1.15;
+    }
+
+    .chip-sub {
+      font-size: 10px;
+      color: var(--text-dim);
+      line-height: 1.1;
+    }
+
+    .tac-btn.active .chip-sub {
+      color: #ffe29a;
+    }
+
+    /* Season accent stripes */
+    .season-btn {
+      border-top-width: 4px;
+    }
+    .season-btn[data-season="spring"] { border-top-color: #69d96b; }
+    .season-btn[data-season="summer"] { border-top-color: #f2b84b; }
+    .season-btn[data-season="autumn"] { border-top-color: #d96b38; }
+    .season-btn[data-season="winter"] { border-top-color: #8fd0ff; }
+
+    .setup-hint {
+      font-size: 12px;
+      line-height: 1.4;
+      color: #d5dfd0;
+      background: rgba(14, 20, 16, 0.88);
+      border: 1px solid rgba(155, 179, 140, 0.28);
+      border-left: 4px solid var(--accent-amber);
+      padding: 7px 10px;
+    }
+
+    /* ================= TAB 3: GAME SETTINGS ================= */
+    .settings-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      align-items: start;
+    }
+
+    .settings-card {
+      background: rgba(14, 20, 16, 0.88);
+      border: 2px solid rgba(94, 109, 86, 0.72);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .setting-row {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .setting-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .setting-head-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .setting-head-left .px-icon-sm {
+      color: var(--accent-amber);
+    }
+
+    .setting-val-tag {
+      font-family: var(--font-num);
+      font-size: 11px;
+      color: var(--accent-amber);
+    }
+
+    .controls-guide-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .guide-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 8px;
+      font-size: 12px;
+      line-height: 1.4;
+      color: #d2dcd0;
+      background: rgba(22, 29, 24, 0.9);
+      border: 1px solid rgba(94, 109, 86, 0.55);
+      padding: 7px 9px;
+    }
+
+    .guide-item .px-icon-sm {
+      color: var(--accent-amber);
+      margin-top: 2px;
+    }
+
+    /* ================= START ROW (PINNED AT DECK BOTTOM) ================= */
+    .start-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      border-top: 1px solid rgba(155, 179, 140, 0.25);
+      padding-top: 10px;
+    }
+
+    .controls-summary {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      color: var(--text-dim);
+      line-height: 1.4;
+      flex: 1;
+      min-width: 200px;
+    }
+
+    .controls-summary .px-icon-sm {
+      color: var(--border-bright);
+    }
+
+    .start-btn {
+      font-family: var(--font-ui);
+      font-size: 18px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      color: #161a14;
+      background: linear-gradient(180deg, #ffd06b 0%, #e89a25 100%);
+      border: 2px solid #fff0c2;
+      box-shadow: 0 4px 0 #7b4e0d, 0 8px 20px rgba(0, 0, 0, 0.5);
+      padding: 10px 28px;
+      min-height: 46px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.08s ease, filter 0.12s ease;
+    }
+
+    .start-btn:hover:not(:disabled) {
+      filter: brightness(1.08);
+    }
+
+    .start-btn:active:not(:disabled) {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #7b4e0d;
+    }
+
+    .start-btn:disabled {
+      opacity: 0.65;
+      cursor: wait;
+    }
+
+    /* Damage vignette flash & low-HP breathing warning */
+    #damage-vignette {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(circle at 50% 50%, rgba(240, 56, 44, 0) 58%, rgba(220, 34, 28, 0.54) 100%);
+      transition: opacity 0.24s ease-out;
+    }
+
+    #damage-vignette.flash {
+      opacity: 0.88;
+      transition: opacity 0.035s ease-in;
+    }
+
+    #damage-vignette.flash-heavy {
+      opacity: 1;
+      background: radial-gradient(circle at 50% 50%, rgba(240, 52, 40, 0) 50%, rgba(232, 28, 22, 0.72) 100%);
+      transition: opacity 0.03s ease-in;
+    }
+
+    #low-hp-vignette {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      opacity: 0;
+      background: radial-gradient(circle at 50% 50%, rgba(220, 30, 26, 0) 64%, rgba(205, 24, 20, 0.52) 100%);
+      transition: opacity 0.35s ease;
+    }
+
+    #low-hp-vignette.active {
+      animation: lowHpBreath 1.65s ease-in-out infinite;
+    }
+
+    @keyframes lowHpBreath {
+      0%, 100% { opacity: 0.24; }
+      50% { opacity: 0.62; }
+    }
+
+    /* Directional damage indicator arcs around viewport center */
+    #damage-dir-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .damage-dir-slot {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 0;
+      height: 0;
+      opacity: 0;
+      transition: opacity 0.12s ease-out;
+    }
+
+    .damage-dir-slot.active {
+      transition: opacity 0.04s ease-in;
+    }
+
+    .damage-dir-chevron {
+      position: absolute;
+      left: min(21vw, 21vh, 118px);
+      top: -22px;
+      width: 20px;
+      height: 44px;
+      display: block;
+      image-rendering: pixelated;
+      filter: drop-shadow(0 0 6px rgba(255, 64, 52, 0.85));
+    }
+
+    /* ================= IN-GAME HUD ================= */
+    #hud-screen {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .hud-topbar {
+      position: absolute;
+      top: max(10px, calc(var(--safe-top) + 6px));
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg-plate);
+      border: 2px solid var(--border-olive);
+      padding: 5px 12px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+    }
+
+    .team-score {
+      display: flex;
+      align-items: baseline;
+      gap: 6px;
+      min-width: 58px;
+    }
+
+    .team-score.blue {
+      justify-content: flex-end;
+      color: var(--accent-blue);
+    }
+
+    .team-score.red {
+      justify-content: flex-start;
+      color: var(--accent-red);
+    }
+
+    .score-label {
+      font-size: 12px;
+      font-weight: 700;
+    }
+
+    .score-num {
+      font-family: var(--font-num);
+      font-size: 22px;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .match-center {
+      text-align: center;
+      border-left: 1px solid rgba(155, 179, 140, 0.25);
+      border-right: 1px solid rgba(155, 179, 140, 0.25);
+      padding: 0 10px;
+    }
+
+    .match-timer {
+      font-family: var(--font-num);
+      font-size: 16px;
+      color: #fff;
+      line-height: 1.1;
+    }
+
+    .zone-status {
+      font-size: 11px;
+      color: var(--accent-amber);
+      white-space: nowrap;
+    }
+
+    .zone-status.blue { color: var(--accent-blue); }
+    .zone-status.red { color: var(--accent-red); }
+
+    .hud-utils {
+      position: absolute;
+      top: max(10px, calc(var(--safe-top) + 6px));
+      right: max(12px, calc(var(--safe-right) + 8px));
+      display: flex;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .util-btn {
+      font-family: var(--font-ui);
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--text-main);
+      background: var(--bg-plate);
+      border: 2px solid var(--border-olive);
+      padding: 6px 10px;
+      min-height: 36px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .util-btn:hover {
+      border-color: var(--border-bright);
+    }
+
+    /* Minimap */
+    .minimap-wrap {
+      position: absolute;
+      top: max(12px, calc(var(--safe-top) + 8px));
+      left: max(12px, calc(var(--safe-left) + 8px));
+      background: var(--bg-plate);
+      border: 2px solid var(--border-olive);
+      padding: 4px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.55);
+    }
+
+    #minimap-canvas {
+      display: block;
+      width: 146px;
+      height: 100px;
+      image-rendering: pixelated;
+    }
+
+    .minimap-caption {
+      font-size: 10px;
+      text-align: center;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    /* Kill feed & banners */
+    #kill-feed {
+      position: absolute;
+      top: max(56px, calc(var(--safe-top) + 50px));
+      right: max(12px, calc(var(--safe-right) + 8px));
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 4px;
+    }
+
+    .kill-item {
+      background: rgba(16, 20, 18, 0.84);
+      border-right: 3px solid var(--accent-amber);
+      padding: 3px 8px;
+      font-size: 12px;
+      color: #f0f3eb;
+    }
+
+    .kill-item.blue { border-right-color: var(--accent-blue); }
+    .kill-item.red { border-right-color: var(--accent-red); }
+    .kill-item.player-kill {
+      background: rgba(54, 42, 16, 0.92);
+      border-right-color: #ffd86b;
+      border-left: 2px solid #ffd86b;
+      color: #fff6d2;
+      font-weight: 800;
+    }
+
+    #tactical-banner {
+      position: absolute;
+      top: max(68px, calc(var(--safe-top) + 60px));
+      left: 50%;
+      transform: translateX(-50%) translateY(-8px);
+      background: rgba(24, 20, 12, 0.92);
+      border: 2px solid var(--accent-amber);
+      color: #ffe39e;
+      padding: 5px 16px;
+      font-size: 14px;
+      font-weight: 800;
+      opacity: 0;
+      transition: opacity 0.18s ease, transform 0.18s ease;
+      white-space: nowrap;
+    }
+
+    #tactical-banner.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    /* Kill & Multi-kill Streak Banner (non-overlapping below tactical banner) */
+    #streak-banner {
+      position: absolute;
+      top: max(106px, calc(var(--safe-top) + 98px));
+      left: 50%;
+      transform: translateX(-50%) scale(0.88);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      padding: 5px 18px;
+      background: rgba(18, 16, 12, 0.9);
+      border: 2px solid #ffd466;
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.65);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.16s ease, transform 0.16s cubic-bezier(0.2, 0.9, 0.3, 1.25);
+      white-space: nowrap;
+    }
+
+    #streak-banner.show {
+      opacity: 1;
+      transform: translateX(-50%) scale(1);
+    }
+
+    #streak-banner.multi {
+      border-color: #ff6b42;
+      background: linear-gradient(180deg, rgba(64, 24, 14, 0.94) 0%, rgba(28, 14, 10, 0.94) 100%);
+      box-shadow: 0 0 18px rgba(255, 112, 54, 0.45), 0 4px 18px rgba(0, 0, 0, 0.7);
+    }
+
+    .streak-title {
+      font-size: 16px;
+      font-weight: 900;
+      letter-spacing: 2px;
+      color: #ffe27a;
+      text-shadow: 2px 2px 0 #14120c;
+      line-height: 1.1;
+    }
+
+    #streak-banner.multi .streak-title {
+      font-size: 19px;
+      color: #ffd059;
+    }
+
+    .streak-sub {
+      font-size: 11px;
+      font-weight: 700;
+      color: #d8e2d2;
+      line-height: 1.1;
+    }
+
+    /* Tactical Radio Quick-Command Bar (aligned neatly under minimap on desktop) */
+    #radio-cmd-bar {
+      position: absolute;
+      top: max(144px, calc(var(--safe-top) + 140px));
+      left: max(12px, calc(var(--safe-left) + 8px));
+      width: 158px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      pointer-events: auto;
+      z-index: 12;
+    }
+
+    .radio-toggle-btn {
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 1px;
+      color: #dce8d4;
+      background: rgba(15, 21, 17, 0.92);
+      border: 2px solid var(--border-olive);
+      padding: 4px 8px;
+      min-height: 28px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+      transition: border-color 0.12s ease, background 0.12s ease;
+    }
+
+    .radio-toggle-btn:hover {
+      border-color: var(--accent-amber);
+      background: rgba(28, 36, 28, 0.95);
+    }
+
+    .radio-toggle-left {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .radio-led {
+      width: 6px;
+      height: 6px;
+      background: var(--accent-green);
+      box-shadow: 0 0 5px var(--accent-green);
+      flex-shrink: 0;
+    }
+
+    #radio-cmd-bar.on-cooldown .radio-led {
+      background: var(--accent-amber);
+      box-shadow: 0 0 5px var(--accent-amber);
+    }
+
+    .radio-caret {
+      font-family: var(--font-num);
+      font-size: 10px;
+      color: var(--text-dim);
+    }
+
+    .radio-cmd-list {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    #radio-cmd-bar.collapsed .radio-cmd-list {
+      display: none;
+    }
+
+    .radio-cmd-btn {
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 700;
+      color: #eef3ea;
+      background: rgba(14, 19, 16, 0.88);
+      border: 1px solid rgba(114, 134, 106, 0.65);
+      border-left: 3px solid var(--cmd-accent, var(--accent-amber));
+      padding: 4px 7px;
+      min-height: 28px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      text-align: left;
+      box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+      transition: background 0.1s ease, border-color 0.1s ease, transform 0.08s ease, opacity 0.12s ease;
+    }
+
+    .radio-cmd-btn:hover:not(:disabled) {
+      background: rgba(34, 44, 34, 0.96);
+      border-color: var(--cmd-accent, var(--accent-amber));
+      transform: translateX(2px);
+    }
+
+    .radio-cmd-btn:active:not(:disabled) {
+      transform: translateX(1px) scale(0.98);
+    }
+
+    #radio-cmd-bar.on-cooldown .radio-cmd-btn {
+      opacity: 0.56;
+      cursor: default;
+    }
+
+    .radio-key {
+      font-family: var(--font-num);
+      font-size: 10px;
+      font-weight: 800;
+      color: #141814;
+      background: var(--cmd-accent, var(--accent-amber));
+      padding: 0 4px;
+      line-height: 1.35;
+      flex-shrink: 0;
+    }
+
+    .radio-cmd-label {
+      white-space: nowrap;
+      line-height: 1.1;
+    }
+
+    /* Tactical Radio Comms Toast (non-overlapping above bottom player HUD) */
+    #radio-toast {
+      position: absolute;
+      bottom: max(102px, calc(var(--safe-bottom) + 96px));
+      left: 50%;
+      transform: translateX(-50%) translateY(8px);
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 14px 6px 10px;
+      background: rgba(12, 18, 15, 0.93);
+      border: 2px solid var(--border-olive);
+      border-left: 4px solid var(--accent-blue);
+      box-shadow: 0 4px 18px rgba(0, 0, 0, 0.65);
+      opacity: 0;
+      pointer-events: none;
+      white-space: nowrap;
+      transition: opacity 0.16s ease, transform 0.16s ease;
+      z-index: 14;
+    }
+
+    #radio-toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    #radio-toast.team-blue {
+      border-left-color: var(--accent-blue);
+    }
+
+    #radio-toast.team-red {
+      border-left-color: var(--accent-red);
+    }
+
+    #radio-toast.priority-gold {
+      border-color: #f2a93b;
+      border-left-color: #ffe27a;
+      background: rgba(28, 22, 12, 0.95);
+    }
+
+    .radio-eq {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 14px;
+      width: 12px;
+      flex-shrink: 0;
+    }
+
+    .radio-eq span {
+      display: block;
+      width: 3px;
+      background: var(--accent-green);
+      height: 4px;
+    }
+
+    #radio-toast.show .radio-eq span:nth-child(1) {
+      animation: radioEqBar 0.42s steps(3) infinite;
+    }
+
+    #radio-toast.show .radio-eq span:nth-child(2) {
+      animation: radioEqBar 0.34s steps(3) 0.11s infinite;
+    }
+
+    #radio-toast.show .radio-eq span:nth-child(3) {
+      animation: radioEqBar 0.48s steps(3) 0.22s infinite;
+    }
+
+    @keyframes radioEqBar {
+      0%, 100% { height: 4px; }
+      50% { height: 14px; }
+    }
+
+    .radio-toast-sender {
+      font-size: 11px;
+      font-weight: 800;
+      color: #8fd0ff;
+      letter-spacing: 0.5px;
+    }
+
+    #radio-toast.team-red .radio-toast-sender {
+      color: #ff9c99;
+    }
+
+    #radio-toast.priority-gold .radio-toast-sender {
+      color: #ffe27a;
+    }
+
+    .radio-toast-sep {
+      color: rgba(169, 181, 162, 0.5);
+      font-size: 11px;
+    }
+
+    .radio-toast-msg {
+      font-size: 13px;
+      font-weight: 800;
+      color: #f7faf2;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+    }
+
+    /* Bottom Player Status HUD */
+    .player-hud {
+      position: absolute;
+      bottom: max(12px, calc(var(--safe-bottom) + 8px));
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--bg-plate);
+      border: 2px solid var(--border-olive);
+      padding: 8px 14px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+      pointer-events: auto;
+    }
+
+    .hud-tank-meta {
+      min-width: 170px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .hud-tank-title {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      font-weight: 700;
+      gap: 8px;
+    }
+
+    .hud-drive-telemetry {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-top: 2px;
+      padding: 2px 6px;
+      background: rgba(10, 14, 12, 0.78);
+      border: 1px solid rgba(132, 154, 118, 0.42);
+    }
+
+    .hud-gear-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 34px;
+      padding: 1px 5px;
+      font-size: 10px;
+      font-weight: 800;
+      letter-spacing: 0.5px;
+      line-height: 1.25;
+      color: #c2ccc0;
+      background: rgba(42, 52, 44, 0.9);
+      border: 1px solid rgba(140, 160, 128, 0.45);
+    }
+
+    .hud-gear-badge.forward {
+      color: #0e1c11;
+      background: #69d96b;
+      border-color: #b7f5b8;
+    }
+
+    .hud-gear-badge.reverse {
+      color: #16181c;
+      background: #e8f4ff;
+      border-color: #ffffff;
+      box-shadow: 0 0 6px rgba(216, 240, 255, 0.65);
+    }
+
+    .hud-gear-badge.braking {
+      color: #fff3f0;
+      background: #d9463e;
+      border-color: #ff9a91;
+    }
+
+    .hud-speed-readout {
+      font-family: var(--font-num);
+      font-size: 12px;
+      font-weight: 800;
+      color: #f4f7ef;
+      letter-spacing: 0.4px;
+      white-space: nowrap;
+    }
+
+    .hud-speed-unit {
+      font-size: 9px;
+      color: var(--text-dim);
+      margin-left: 2px;
+    }
+
+    .hud-drive-mode-tag {
+      font-size: 9px;
+      font-weight: 700;
+      color: var(--accent-amber);
+      padding: 1px 4px;
+      background: rgba(242, 169, 59, 0.14);
+      border: 1px solid rgba(242, 169, 59, 0.42);
+      white-space: nowrap;
+    }
+
+    .bar-wrap {
+      width: 100%;
+      height: 10px;
+      background: rgba(0, 0, 0, 0.55);
+      border: 1px solid rgba(155, 179, 140, 0.35);
+    }
+
+    .bar-fill {
+      height: 100%;
+      transition: width 0.08s linear;
+    }
+
+    .bar-fill.hp { background: linear-gradient(90deg, #43c958, #83e667); }
+    .bar-fill.hp.low { background: linear-gradient(90deg, #d93832, #ff6b57); }
+    .bar-fill.reload { background: linear-gradient(90deg, #e09124, #ffd266); }
+
+    .hud-abilities {
+      display: flex;
+      gap: 8px;
+    }
+
+    .ability-box {
+      font-family: var(--font-ui);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-width: 78px;
+      padding: 4px 8px;
+      background: rgba(24, 30, 26, 0.94);
+      border: 2px solid var(--border-olive);
+      color: var(--text-dim);
+      cursor: pointer;
+      gap: 1px;
+    }
+
+    .ability-box.ready {
+      border-color: var(--accent-amber);
+      color: #fff6dc;
+      background: rgba(74, 58, 22, 0.72);
+    }
+
+    .ability-box.exhausted {
+      opacity: 0.45;
+      border-color: #3a423a;
+      background: rgba(16, 20, 18, 0.72);
+      color: #6f786e;
+      cursor: not-allowed;
+      filter: grayscale(0.75);
+    }
+
+    .ability-box.exhausted .ability-key {
+      color: #7c857a;
+    }
+
+    .ability-key {
+      font-family: var(--font-num);
+      font-size: 10px;
+      color: var(--accent-amber);
+    }
+
+    .ability-name {
+      font-size: 12px;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .ability-state {
+      font-family: var(--font-num);
+      font-size: 11px;
+    }
+
+    /* ================= MOBILE DUAL-STICK TOUCH CONTROLS ================= */
+    #touch-controls {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 15;
+      opacity: var(--stick-opacity, 0.85);
+    }
+
+    .stick-zone {
+      position: absolute;
+      bottom: max(18px, calc(var(--safe-bottom) + 12px));
+      width: 132px;
+      height: 132px;
+      pointer-events: auto;
+      touch-action: none;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform: scale(var(--stick-scale, 1));
+      transform-origin: center bottom;
+    }
+
+    #stick-move-zone {
+      left: max(18px, calc(var(--safe-left) + 12px));
+    }
+
+    #stick-aim-zone {
+      right: max(18px, calc(var(--safe-right) + 12px));
+    }
+
+    .stick-base {
+      position: relative;
+      width: 112px;
+      height: 112px;
+      border-radius: 50%;
+      background: rgba(18, 24, 20, 0.52);
+      border: 2px solid rgba(155, 179, 140, 0.65);
+      box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.35);
+    }
+
+    /* Classic mode cardinal hints on left joystick (Fwd/Rev vertical, Turn horizontal) */
+    .stick-axis-hints {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      display: none;
+    }
+
+    #stick-move-zone.mode-classic .stick-axis-hints {
+      display: block;
+    }
+
+    .stick-axis-hint {
+      position: absolute;
+      font-size: 9px;
+      font-weight: 800;
+      color: rgba(242, 232, 185, 0.68);
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.85);
+      line-height: 1;
+    }
+
+    .stick-axis-hint.up { top: 6px; left: 50%; transform: translateX(-50%); }
+    .stick-axis-hint.down { bottom: 6px; left: 50%; transform: translateX(-50%); }
+    .stick-axis-hint.left { left: 6px; top: 50%; transform: translateY(-50%); }
+    .stick-axis-hint.right { right: 6px; top: 50%; transform: translateY(-50%); }
+
+    #stick-aim-zone.aiming .stick-base {
+      border-color: var(--accent-amber);
+      box-shadow: inset 0 0 14px rgba(242, 169, 59, 0.35);
+    }
+
+    .stick-label {
+      position: absolute;
+      bottom: -18px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 11px;
+      color: rgba(240, 243, 235, 0.8);
+      text-shadow: 0 1px 3px #000;
+      white-space: nowrap;
+    }
+
+    .stick-knob {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      background: radial-gradient(circle at 35% 35%, #a8be9a, #4d5d47);
+      border: 2px solid #e6f0df;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.6);
+    }
+
+    #stick-aim-knob {
+      background: radial-gradient(circle at 35% 35%, #ffd27a, #c96f1d);
+      border-color: #fff2cc;
+    }
+
+    .touch-fire-btn {
+      position: absolute;
+      right: max(158px, calc(var(--safe-right) + 152px));
+      bottom: max(104px, calc(var(--safe-bottom) + 98px));
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      border: none;
+      padding: 3px;
+      background: conic-gradient(
+        var(--accent-amber) var(--reload-deg, 360deg),
+        rgba(56, 66, 58, 0.72) var(--reload-deg, 360deg)
+      );
+      pointer-events: auto;
+      touch-action: none;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 5px 16px rgba(0, 0, 0, 0.65);
+      transition: transform 0.08s ease, box-shadow 0.12s ease;
+    }
+
+    .touch-fire-inner {
+      width: 100%;
+      height: 100%;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 30%, #3a2420, #1c1412);
+      border: 2px solid rgba(155, 179, 140, 0.45);
+      color: var(--text-dim);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      pointer-events: none;
+    }
+
+    .touch-fire-btn.ready {
+      background: conic-gradient(#ff784f 360deg, #ff784f 360deg);
+      box-shadow: 0 0 18px rgba(240, 84, 79, 0.55), 0 5px 16px rgba(0, 0, 0, 0.65);
+    }
+
+    .touch-fire-btn.ready .touch-fire-inner {
+      background: radial-gradient(circle at 35% 30%, #c93b2b, #7a1c14);
+      border-color: #ffd8b5;
+      color: #fff8ee;
+    }
+
+    .touch-fire-btn.reloading .touch-fire-inner {
+      background: radial-gradient(circle at 35% 30%, #2a302b, #161b18);
+      border-color: rgba(155, 179, 140, 0.35);
+      color: #c7cfc2;
+    }
+
+    .touch-fire-btn.pressed {
+      transform: scale(0.91);
+      box-shadow: 0 0 22px rgba(255, 208, 107, 0.75), 0 2px 10px rgba(0, 0, 0, 0.7);
+    }
+
+    .touch-fire-btn.pressed .touch-fire-inner {
+      border-color: #fff2b2;
+      filter: brightness(1.18);
+    }
+
+    .touch-fire-icon {
+      width: 14px;
+      height: 14px;
+      display: block;
+      image-rendering: pixelated;
+    }
+
+    .touch-fire-title {
+      font-family: var(--font-ui);
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 1;
+      letter-spacing: 0.5px;
+    }
+
+    .touch-fire-sub {
+      font-family: var(--font-num);
+      font-size: 10px;
+      line-height: 1;
+      color: #ffe39e;
+    }
+
+    .touch-fire-btn.reloading .touch-fire-sub {
+      color: var(--accent-amber);
+    }
+
+    .touch-abilities {
+      position: absolute;
+      right: max(22px, calc(var(--safe-right) + 16px));
+      bottom: max(164px, calc(var(--safe-bottom) + 158px));
+      display: flex;
+      gap: 12px;
+      pointer-events: auto;
+    }
+
+    .touch-ability-btn {
+      font-family: var(--font-ui);
+      width: 60px;
+      height: 60px;
+      border-radius: 50%;
+      background: rgba(20, 26, 22, 0.78);
+      border: 2px solid var(--border-olive);
+      color: var(--text-dim);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      touch-action: none;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    }
+
+    .touch-ability-btn.ready {
+      border-color: var(--accent-green);
+      background: rgba(34, 68, 40, 0.86);
+      color: #ffffff;
+    }
+
+    #touch-arty-btn.ready {
+      border-color: var(--accent-amber);
+      background: rgba(92, 58, 16, 0.9);
+      box-shadow: 0 0 14px rgba(242, 169, 59, 0.55);
+    }
+
+    .touch-ability-btn.exhausted {
+      opacity: 0.42;
+      border-color: #3a423a;
+      background: rgba(16, 20, 18, 0.72);
+      color: #6f786e;
+      cursor: not-allowed;
+      filter: grayscale(0.8);
+    }
+
+    .touch-ab-title {
+      font-size: 12px;
+      font-weight: 800;
+      line-height: 1;
+    }
+
+    .touch-ab-sub {
+      font-family: var(--font-num);
+      font-size: 10px;
+      line-height: 1;
+    }
+
+    .touch-ab-count {
+      font-family: var(--font-num);
+      font-size: 9px;
+      line-height: 1;
+      color: var(--accent-amber);
+    }
+
+    .touch-ability-btn.exhausted .touch-ab-count {
+      color: #7c857a;
+    }
+
+    /* ================= SPOTLIGHT QUICK SKIN STRIP ================= */
+    .spotlight-skin-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding-top: 6px;
+      border-top: 1px solid rgba(155, 179, 140, 0.18);
+      flex-wrap: wrap;
+    }
+
+    .spotlight-skin-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--border-bright);
+      white-space: nowrap;
+    }
+
+    .spotlight-skin-label .px-icon-sm {
+      color: var(--accent-amber);
+    }
+
+    .spotlight-skin-chips {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+      flex: 1;
+    }
+
+    .skin-chip-btn {
+      position: relative;
+      width: 28px;
+      height: 28px;
+      padding: 2px;
+      background: #141a15;
+      border: 2px solid var(--border-olive);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: border-color 0.12s ease, transform 0.08s ease;
+    }
+
+    .skin-chip-btn:hover:not(.locked) {
+      border-color: var(--border-bright);
+      transform: translateY(-1px);
+    }
+
+    .skin-chip-btn.active {
+      border-color: var(--accent-amber);
+      box-shadow: 0 0 0 1px var(--accent-amber);
+    }
+
+    .skin-chip-btn.locked {
+      opacity: 0.42;
+      cursor: not-allowed;
+      filter: grayscale(0.7);
+    }
+
+    .skin-swatch-svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+      image-rendering: pixelated;
+    }
+
+    .skin-chip-lock {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(10, 14, 12, 0.55);
+      color: #d8e3cf;
+    }
+
+    .spotlight-skin-name {
+      font-size: 11px;
+      color: #ffe39e;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    /* ================= TAB 3: CAREER SYSTEM ================= */
+    .career-subtabs {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .career-sub-btn {
+      font-family: var(--font-ui);
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--text-dim);
+      background: rgba(18, 24, 20, 0.94);
+      border: 2px solid var(--border-olive);
+      padding: 6px 8px;
+      min-height: 36px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+    }
+
+    .career-sub-btn:hover {
+      border-color: var(--border-bright);
+      color: var(--text-main);
+    }
+
+    .career-sub-btn.active {
+      border-color: var(--accent-amber);
+      background: rgba(242, 169, 59, 0.18);
+      color: #fff6dc;
+    }
+
+    .career-sub-btn .px-icon-sm {
+      color: var(--border-bright);
+    }
+
+    .career-sub-btn.active .px-icon-sm {
+      color: var(--accent-amber);
+    }
+
+    .career-sub-count {
+      font-family: var(--font-num);
+      font-size: 10px;
+      color: var(--accent-amber);
+      background: rgba(12, 16, 14, 0.78);
+      padding: 1px 5px;
+    }
+
+    .career-subpanel {
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .career-subpanel.sub-active {
+      display: flex;
+    }
+
+    .career-profile-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+      gap: 12px;
+      align-items: stretch;
+    }
+
+    .career-card {
+      background: rgba(14, 20, 16, 0.9);
+      border: 2px solid rgba(94, 109, 86, 0.72);
+      padding: 11px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .profile-hero-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .profile-avatar-frame {
+      width: 56px;
+      height: 56px;
+      border: 2px solid var(--accent-amber);
+      background: #131914;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      box-shadow: inset 0 0 0 2px #0f1410;
+    }
+
+    .profile-avatar-frame .avatar-svg {
+      width: 48px;
+      height: 48px;
+      image-rendering: pixelated;
+    }
+
+    .profile-id-block {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .nickname-edit-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pixel-input {
+      font-family: var(--font-ui);
+      font-size: 13px;
+      font-weight: 800;
+      color: #ffffff;
+      background: rgba(10, 14, 12, 0.92);
+      border: 2px solid var(--border-olive);
+      padding: 5px 8px;
+      min-width: 0;
+      flex: 1;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .pixel-input:focus {
+      border-color: var(--accent-amber);
+    }
+
+    .mini-tac-btn {
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 800;
+      color: #161a14;
+      background: var(--accent-amber);
+      border: 2px solid #ffe4a3;
+      padding: 5px 9px;
+      min-height: 30px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+
+    .mini-tac-btn.secondary {
+      color: var(--text-main);
+      background: rgba(28, 36, 30, 0.96);
+      border-color: var(--border-olive);
+    }
+
+    .mini-tac-btn:hover {
+      filter: brightness(1.08);
+    }
+
+    .xp-bar-block {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .xp-bar-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .xp-bar-head strong {
+      font-family: var(--font-num);
+      color: var(--accent-amber);
+      font-size: 12px;
+    }
+
+    .xp-track {
+      width: 100%;
+      height: 9px;
+      background: rgba(0, 0, 0, 0.6);
+      border: 1px solid var(--border-olive);
+      overflow: hidden;
+    }
+
+    .xp-fill {
+      height: 100%;
+      background: repeating-linear-gradient(
+        90deg,
+        #69d96b 0px,
+        #69d96b 7px,
+        #223024 7px,
+        #223024 9px
+      );
+      transition: width 0.25s ease;
+    }
+
+    .avatar-picker-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .avatar-opt-btn {
+      position: relative;
+      aspect-ratio: 1;
+      background: #141a15;
+      border: 2px solid var(--border-olive);
+      padding: 3px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .avatar-opt-btn .avatar-svg {
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+    }
+
+    .avatar-opt-btn.active {
+      border-color: var(--accent-amber);
+      box-shadow: inset 0 0 0 1px var(--accent-amber);
+    }
+
+    .avatar-opt-btn.locked {
+      opacity: 0.42;
+      filter: grayscale(0.75);
+      cursor: not-allowed;
+    }
+
+    .avatar-unlock-note {
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .career-stats-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 7px;
+    }
+
+    .stat-tile {
+      background: rgba(22, 29, 24, 0.92);
+      border: 1px solid rgba(94, 109, 86, 0.6);
+      padding: 7px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .stat-tile-lbl {
+      font-size: 10px;
+      color: var(--text-dim);
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .stat-tile-val {
+      font-family: var(--font-num);
+      font-size: 15px;
+      font-weight: 800;
+      color: #fff;
+    }
+
+    .stat-tile-val.amber { color: var(--accent-amber); }
+    .stat-tile-val.green { color: var(--accent-green); }
+
+    .most-used-tank-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(20, 27, 22, 0.95);
+      border: 1px solid rgba(242, 169, 59, 0.42);
+      padding: 7px 10px;
+    }
+
+    .most-used-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .most-used-kicker {
+      font-size: 10px;
+      color: var(--border-bright);
+    }
+
+    .most-used-name {
+      font-size: 13px;
+      font-weight: 800;
+      color: #fff;
+    }
+
+    .most-used-sub {
+      font-family: var(--font-num);
+      font-size: 11px;
+      color: var(--accent-amber);
+    }
+
+    /* Achievements Grid */
+    .ach-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      max-height: 270px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .ach-card {
+      background: rgba(18, 24, 20, 0.94);
+      border: 2px solid rgba(94, 109, 86, 0.65);
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .ach-card.unlocked {
+      border-color: var(--accent-amber);
+      background: rgba(54, 46, 22, 0.45);
+    }
+
+    .ach-medal-box {
+      width: 42px;
+      height: 42px;
+      flex-shrink: 0;
+      background: rgba(10, 14, 12, 0.88);
+      border: 1px solid var(--border-olive);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .ach-card.unlocked .ach-medal-box {
+      border-color: var(--accent-amber);
+    }
+
+    .medal-svg {
+      width: 34px;
+      height: 34px;
+      image-rendering: pixelated;
+    }
+
+    .ach-body {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .ach-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .ach-name {
+      font-size: 13px;
+      font-weight: 800;
+      color: #fff;
+    }
+
+    .ach-status {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 1px 5px;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text-dim);
+      white-space: nowrap;
+    }
+
+    .ach-card.unlocked .ach-status {
+      background: var(--accent-green);
+      color: #121a12;
+    }
+
+    .ach-desc {
+      font-size: 11px;
+      color: #c2ccc0;
+      line-height: 1.3;
+    }
+
+    .ach-reward {
+      font-size: 10px;
+      color: var(--accent-amber);
+      font-weight: 700;
+    }
+
+    .ach-prog-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .ach-prog-track {
+      flex: 1;
+      height: 6px;
+      background: rgba(0, 0, 0, 0.55);
+      border: 1px solid rgba(155, 179, 140, 0.3);
+      overflow: hidden;
+    }
+
+    .ach-prog-fill {
+      height: 100%;
+      background: var(--accent-amber);
+    }
+
+    .ach-card.unlocked .ach-prog-fill {
+      background: var(--accent-green);
+    }
+
+    .ach-prog-num {
+      font-family: var(--font-num);
+      font-size: 10px;
+      color: var(--text-dim);
+      white-space: nowrap;
+    }
+
+    .season-badges-mini {
+      display: inline-flex;
+      gap: 4px;
+      margin-top: 1px;
+    }
+
+    .season-mini-tag {
+      font-size: 10px;
+      padding: 0 4px;
+      border: 1px solid rgba(155, 179, 140, 0.35);
+      color: var(--text-dim);
+      background: rgba(12, 16, 14, 0.7);
+    }
+
+    .season-mini-tag.done {
+      border-color: var(--accent-green);
+      color: var(--accent-green);
+      background: rgba(34, 68, 40, 0.55);
+    }
+
+    /* Cosmetic Skins Collection */
+    .cosmetic-notice {
+      font-size: 11px;
+      color: #d6e4d0;
+      background: rgba(24, 34, 26, 0.9);
+      border: 1px solid rgba(105, 217, 107, 0.45);
+      border-left: 4px solid var(--accent-green);
+      padding: 6px 10px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .skins-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      max-height: 236px;
+      overflow-y: auto;
+      padding-right: 4px;
+    }
+
+    .skin-card {
+      background: rgba(18, 24, 20, 0.94);
+      border: 2px solid var(--border-olive);
+      padding: 8px 10px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .skin-card.equipped {
+      border-color: var(--accent-amber);
+      background: rgba(66, 54, 22, 0.52);
+    }
+
+    .skin-card.locked {
+      opacity: 0.7;
+    }
+
+    .skin-swatch-box {
+      width: 44px;
+      height: 44px;
+      flex-shrink: 0;
+      border: 2px solid var(--border-olive);
+      background: #121714;
+      padding: 2px;
+    }
+
+    .skin-card.equipped .skin-swatch-box {
+      border-color: var(--accent-amber);
+    }
+
+    .skin-card-body {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .skin-card-name {
+      font-size: 13px;
+      font-weight: 800;
+      color: #fff;
+    }
+
+    .skin-card-desc {
+      font-size: 11px;
+      color: var(--text-dim);
+      line-height: 1.25;
+    }
+
+    .skin-card-hint {
+      font-size: 10px;
+      color: #ffe094;
+    }
+
+    .skin-equip-btn {
+      font-family: var(--font-ui);
+      font-size: 11px;
+      font-weight: 800;
+      padding: 6px 10px;
+      min-height: 32px;
+      border: 2px solid var(--border-olive);
+      background: rgba(28, 36, 30, 0.96);
+      color: var(--text-main);
+      cursor: pointer;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .skin-equip-btn:hover:not(:disabled) {
+      border-color: var(--accent-amber);
+      color: #fff8e6;
+    }
+
+    .skin-equip-btn.equipped {
+      border-color: var(--accent-green);
+      background: rgba(34, 68, 40, 0.85);
+      color: #e8ffe8;
+    }
+
+    .skin-equip-btn:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    /* Save Management */
+    .save-panel-card {
+      background: rgba(14, 20, 16, 0.92);
+      border: 2px solid rgba(94, 109, 86, 0.72);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .save-actions-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .save-textarea {
+      width: 100%;
+      height: 112px;
+      font-family: var(--font-num);
+      font-size: 11px;
+      line-height: 1.35;
+      color: #d8e5d2;
+      background: rgba(9, 13, 10, 0.96);
+      border: 2px solid var(--border-olive);
+      padding: 8px;
+      resize: none;
+      outline: none;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    .save-textarea:focus {
+      border-color: var(--accent-amber);
+    }
+
+    .save-feedback {
+      font-size: 12px;
+      font-weight: 700;
+      min-height: 18px;
+      color: var(--accent-green);
+    }
+
+    .save-feedback.error {
+      color: var(--accent-red);
+    }
+
+    /* ================= RANK, TITLE, MATCH HISTORY & OVERHAULED GAMEOVER ================= */
+    .rank-title-strip {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 2px;
+    }
+
+    .rank-badge-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 7px;
+      background: rgba(18, 26, 20, 0.95);
+      border: 1px solid var(--accent-amber);
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--accent-amber);
+    }
+
+    .rank-svg {
+      width: 15px;
+      height: 15px;
+      image-rendering: pixelated;
+      flex-shrink: 0;
+    }
+
+    .title-badge-pill {
+      display: inline-flex;
+      align-items: center;
+      padding: 2px 7px;
+      background: rgba(30, 42, 33, 0.92);
+      border: 1px solid var(--border-olive);
+      font-size: 11px;
+      color: var(--text-main);
+    }
+
+    .title-picker-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 4px;
+    }
+
+    .title-chip {
+      background: rgba(20, 27, 22, 0.92);
+      border: 1px solid var(--border-olive);
+      color: var(--text-dim);
+      padding: 4px 8px;
+      font-size: 11px;
+      font-family: var(--font-ui);
+      cursor: pointer;
+      min-height: 28px;
+    }
+
+    .title-chip.active {
+      border-color: var(--accent-amber);
+      background: var(--accent-amber-soft);
+      color: #fff3cc;
+    }
+
+    .title-chip.locked {
+      opacity: 0.48;
+      cursor: not-allowed;
+    }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 310px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+
+    .history-row {
+      display: grid;
+      grid-template-columns: 54px 1fr auto;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 10px;
+      background: rgba(18, 25, 20, 0.94);
+      border: 1px solid var(--border-olive);
+      border-left: 3px solid var(--border-olive);
+      font-size: 12px;
+    }
+
+    .history-row.win { border-left-color: var(--accent-green); }
+    .history-row.loss { border-left-color: var(--accent-red); }
+    .history-row.draw { border-left-color: var(--accent-amber); }
+
+    .history-res {
+      font-weight: 800;
+      font-size: 12px;
+      text-align: center;
+    }
+    .history-row.win .history-res { color: var(--accent-green); }
+    .history-row.loss .history-res { color: var(--accent-red); }
+    .history-row.draw .history-res { color: var(--accent-amber); }
+
+    .history-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+
+    .history-top {
+      font-weight: 700;
+      color: var(--text-main);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .history-sub {
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .history-nums {
+      text-align: right;
+      font-family: var(--font-num);
+      font-size: 12px;
+      color: #fff;
+      white-space: nowrap;
+    }
+
+    .history-empty {
+      padding: 24px 12px;
+      text-align: center;
+      color: var(--text-dim);
+      font-size: 13px;
+      border: 1px dashed var(--border-olive);
+    }
+
+    @keyframes goPopIn {
+      0% { opacity: 0; transform: translateY(16px) scale(0.95); }
+      100% { opacity: 1; transform: translateY(0) scale(1); }
+    }
+
+    @keyframes goTitleStamp {
+      0% { opacity: 0; transform: scale(1.28); letter-spacing: 8px; }
+      100% { opacity: 1; transform: scale(1); letter-spacing: 3px; }
+    }
+
+    .gameover-card.animate-in {
+      animation: goPopIn 0.34s cubic-bezier(0.2, 0.9, 0.25, 1) forwards;
+    }
+
+    .gameover-card.animate-in .gameover-title {
+      animation: goTitleStamp 0.42s cubic-bezier(0.18, 0.92, 0.28, 1) forwards;
+    }
+
+    .go-mvp-card {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 12px;
+      background: linear-gradient(90deg, rgba(242, 169, 59, 0.2), rgba(24, 32, 26, 0.94));
+      border: 1px solid var(--accent-amber);
+      flex-wrap: wrap;
+    }
+
+    .go-mvp-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .go-mvp-tag {
+      background: var(--accent-amber);
+      color: #141816;
+      font-weight: 900;
+      font-size: 11px;
+      padding: 2px 6px;
+      font-family: var(--font-num);
+    }
+
+    .go-mvp-name {
+      font-size: 14px;
+      font-weight: 800;
+      color: #fff6d6;
+    }
+
+    .go-mvp-tank {
+      font-size: 11px;
+      color: var(--text-dim);
+    }
+
+    .go-mvp-stats {
+      font-family: var(--font-num);
+      font-size: 12px;
+      color: #ffe29a;
+    }
+
+    .go-teams-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .go-team-panel {
+      background: rgba(14, 19, 16, 0.92);
+      border: 1px solid var(--border-olive);
+      padding: 6px;
+      overflow-x: auto;
+    }
+
+    .go-team-panel.blue { border-top: 2px solid var(--accent-blue); }
+    .go-team-panel.red { border-top: 2px solid var(--accent-red); }
+
+    .go-team-head {
+      font-size: 11px;
+      font-weight: 800;
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+    }
+    .go-team-panel.blue .go-team-head { color: var(--accent-blue); }
+    .go-team-panel.red .go-team-head { color: var(--accent-red); }
+
+    #go-xp-fill {
+      transition: width 0.85s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    @media (max-width: 680px) {
+      .go-teams-grid {
+        grid-template-columns: 1fr;
+      }
+      .gameover-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .gameover-title {
+        font-size: 22px;
+      }
+      .career-subtabs {
+        flex-wrap: wrap;
+      }
+      .career-sub-btn {
+        min-height: 36px;
+        font-size: 11px;
+        padding: 5px 8px;
+      }
+      .hud-topbar {
+        gap: 6px;
+        padding: 4px 10px;
+      }
+      .zone-status {
+        font-size: 10px;
+        max-width: 150px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+    }
+
+    @media (max-width: 560px) {
+      .hud-topbar {
+        top: max(6px, var(--safe-top));
+        left: max(8px, var(--safe-left));
+        right: max(8px, var(--safe-right));
+        transform: none;
+        width: auto;
+        justify-content: space-between;
+        padding: 5px 10px;
+      }
+      .hud-utils {
+        top: calc(max(6px, var(--safe-top)) + 54px);
+        right: max(8px, var(--safe-right));
+        gap: 5px;
+      }
+      .util-btn {
+        padding: 5px 8px;
+        font-size: 11px;
+        min-height: 32px;
+      }
+      .minimap-wrap {
+        top: calc(max(6px, var(--safe-top)) + 54px);
+        left: max(8px, var(--safe-left));
+      }
+      #minimap-canvas {
+        width: 112px;
+        height: 76px;
+      }
+      #radio-cmd-bar {
+        top: calc(max(6px, var(--safe-top)) + 158px);
+        left: max(8px, var(--safe-left));
+      }
+      #tactical-banner {
+        top: calc(max(6px, var(--safe-top)) + 96px);
+        font-size: 12px;
+        padding: 6px 12px;
+        max-width: calc(100vw - 24px);
+      }
+      .ability-box {
+        min-width: 76px;
+        padding: 6px 6px;
+      }
+      .ability-name {
+        white-space: nowrap;
+        font-size: 11px;
+      }
+    }
+
+    /* ================= GAME OVER / POST-MATCH SUMMARY ================= */
+    #gameover-screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(10, 14, 12, 0.82);
+      pointer-events: auto;
+      padding:
+        max(12px, var(--safe-top))
+        max(14px, var(--safe-right))
+        max(12px, var(--safe-bottom))
+        max(14px, var(--safe-left));
+    }
+
+    .gameover-card {
+      width: min(780px, 100%);
+      max-height: calc(100dvh - 24px - var(--safe-top) - var(--safe-bottom));
+      overflow-y: auto;
+      background: var(--bg-plate-strong);
+      border: 2px solid var(--border-olive);
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.8);
+    }
+
+    .go-header-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid rgba(155, 179, 140, 0.25);
+      padding-bottom: 10px;
+    }
+
+    .go-title-col {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      text-align: left;
+    }
+
+    .gameover-title {
+      font-size: 28px;
+      font-weight: 900;
+      letter-spacing: 3px;
+      line-height: 1.1;
+    }
+
+    .gameover-title.victory { color: var(--accent-green); }
+    .gameover-title.defeat { color: var(--accent-red); }
+    .gameover-title.draw { color: var(--accent-amber); }
+
+    .go-subtitle {
+      font-size: 12px;
+      color: var(--text-dim);
+    }
+
+    .go-grade-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: rgba(24, 30, 25, 0.95);
+      border: 2px solid var(--accent-amber);
+      padding: 6px 12px;
+    }
+
+    .go-grade-letter {
+      font-family: var(--font-num);
+      font-size: 30px;
+      font-weight: 900;
+      line-height: 1;
+      color: #ffd466;
+      text-shadow: 2px 2px 0 #141816;
+    }
+
+    .go-grade-letter.grade-S { color: #ffe169; }
+    .go-grade-letter.grade-A { color: #69d96b; }
+    .go-grade-letter.grade-B { color: #46a8ff; }
+    .go-grade-letter.grade-C { color: #c5cfc0; }
+
+    .go-grade-meta {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+    }
+
+    .go-grade-lbl {
+      font-size: 10px;
+      color: var(--text-dim);
+    }
+
+    .go-grade-score {
+      font-family: var(--font-num);
+      font-size: 15px;
+      font-weight: 800;
+      color: #fff;
+    }
+
+    .gameover-stats {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 7px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--border-olive);
+      padding: 9px 8px;
+      text-align: center;
+    }
+
+    .go-stat-val {
+      font-family: var(--font-num);
+      font-size: 18px;
+      font-weight: 800;
+      color: #fff;
+    }
+
+    .go-stat-lbl {
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    .go-xp-panel {
+      background: rgba(18, 26, 20, 0.94);
+      border: 1px solid rgba(155, 179, 140, 0.35);
+      padding: 8px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .go-xp-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 12px;
+    }
+
+    .go-xp-gain {
+      font-family: var(--font-num);
+      font-weight: 800;
+      color: var(--accent-green);
+    }
+
+    .go-levelup-tag {
+      font-size: 11px;
+      font-weight: 900;
+      color: #161a14;
+      background: #ffd466;
+      padding: 1px 7px;
+    }
+
+    .go-unlocks-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 2px;
+    }
+
+    .go-unlock-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 800;
+      color: #fff5d6;
+      background: rgba(74, 58, 22, 0.85);
+      border: 1px solid var(--accent-amber);
+      padding: 3px 8px;
+    }
+
+    .go-scoreboard-wrap {
+      border: 1px solid var(--border-olive);
+      background: rgba(10, 14, 12, 0.85);
+      max-height: 175px;
+      overflow-y: auto;
+    }
+
+    .go-scoreboard {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 11px;
+    }
+
+    .go-scoreboard th {
+      position: sticky;
+      top: 0;
+      background: #1b241d;
+      color: var(--border-bright);
+      font-weight: 800;
+      text-align: left;
+      padding: 5px 7px;
+      border-bottom: 1px solid var(--border-olive);
+      white-space: nowrap;
+    }
+
+    .go-scoreboard td {
+      padding: 5px 7px;
+      border-bottom: 1px solid rgba(94, 109, 86, 0.25);
+      color: #dce4d8;
+      white-space: nowrap;
+    }
+
+    .go-scoreboard tr.is-player td {
+      background: rgba(242, 169, 59, 0.18);
+      color: #fff8e0;
+      font-weight: 800;
+    }
+
+    .go-team-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      margin-right: 5px;
+      vertical-align: middle;
+    }
+
+    .go-team-dot.blue { background: var(--accent-blue); }
+    .go-team-dot.red { background: var(--accent-red); }
+
+    .mvp-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-family: var(--font-num);
+      font-size: 10px;
+      font-weight: 900;
+      color: #161a14;
+      background: #ffd466;
+      padding: 1px 5px;
+      margin-left: 4px;
+      vertical-align: middle;
+    }
+
+    .gameover-actions {
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+      flex-wrap: wrap;
+    }
+
+    /* ================= RESPONSIVE: EDITOR PANE & PORTRAIT PHONE ================= */
+    @media (max-width: 760px) {
+      #title-screen {
+        justify-content: flex-start;
+        padding:
+          max(12px, calc(var(--safe-top) + 8px))
+          max(12px, calc(var(--safe-right) + 8px))
+          max(12px, calc(var(--safe-bottom) + 8px))
+          max(12px, calc(var(--safe-left) + 8px));
+        gap: 9px;
+      }
+      #title-screen[data-title-view="home"] {
+        justify-content: space-between;
+        padding:
+          max(16px, calc(var(--safe-top) + 12px))
+          max(14px, calc(var(--safe-right) + 10px))
+          max(16px, calc(var(--safe-bottom) + 12px))
+          max(14px, calc(var(--safe-left) + 10px));
+        background:
+          linear-gradient(180deg, rgba(9, 13, 11, 0.88) 0%, rgba(10, 14, 12, 0.25) 36%, rgba(10, 14, 12, 0.84) 72%, rgba(8, 11, 9, 0.94) 100%);
+      }
+      #title-screen[data-title-view="home"] .title-header {
+        justify-content: space-between;
+      }
+      #main-menu-home {
+        flex-direction: column;
+        align-items: stretch;
+        justify-content: flex-end;
+        gap: 10px;
+        padding: 4px 0 0;
+      }
+      .mm-nav-column {
+        width: 100%;
+        margin-top: auto;
+        margin-bottom: 0;
+        gap: 8px;
+      }
+      .mm-nav-list {
+        gap: 7px;
+      }
+      .mm-btn {
+        min-height: 48px;
+        padding: 7px 12px;
+      }
+      .mm-btn.mm-btn-primary {
+        min-height: 54px;
+      }
+      .about-sections {
+        gap: 10px;
+      }
+      .about-section-card {
+        padding: 10px 12px;
+        gap: 7px;
+      }
+      .about-section-head {
+        font-size: 13px;
+      }
+      .about-field-box.about-field-intro {
+        min-height: 88px;
+      }
+      .about-field-box.about-field-dev {
+        min-height: 58px;
+      }
+      .about-field-box.about-field-git {
+        min-height: 46px;
+      }
+      .mm-live-panel {
+        align-items: stretch;
+        max-width: none;
+        flex-direction: row;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      .mm-live-pill {
+        flex: 1;
+        font-size: 11px;
+        padding: 5px 9px;
+      }
+      .subpage-bar {
+        padding-bottom: 6px;
+      }
+      .btn-back-menu {
+        padding: 6px 10px;
+        font-size: 12px;
+        min-height: 36px;
+      }
+      .subpage-title {
+        font-size: 12px;
+      }
+      .title-header {
+        justify-content: center;
+      }
+      .lobby-summary-pill {
+        display: none;
+      }
+      .pixel-logo-emblem {
+        width: 48px;
+        height: 38px;
+      }
+      .pixel-logo-svg {
+        width: 38px;
+        height: 26px;
+      }
+      .title-main {
+        font-size: 22px;
+        letter-spacing: 2px;
+      }
+      .title-en {
+        display: none;
+      }
+      .command-deck {
+        padding: 10px;
+        gap: 10px;
+      }
+      .lobby-tabs {
+        gap: 5px;
+      }
+      .lobby-tab-btn {
+        flex-direction: column;
+        gap: 3px;
+        padding: 6px 4px;
+        font-size: 12px;
+        min-height: 46px;
+      }
+      .lobby-tab-tag {
+        display: none;
+      }
+      .tank-spotlight {
+        grid-template-columns: 1fr;
+        gap: 10px;
+        padding: 10px;
+      }
+      .spotlight-preview {
+        min-height: 132px;
+      }
+      .spotlight-tank-rig {
+        width: 148px;
+        height: 104px;
+      }
+      .spotlight-preview .tank-preview-hull,
+      .spotlight-preview .tank-preview-turret {
+        width: 116px;
+      }
+      .spotlight-preview .tank-preview-turret {
+        margin-left: -40px;
+        margin-top: -36px;
+      }
+      .spotlight-name {
+        font-size: 17px;
+      }
+      .tank-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 6px;
+      }
+      .tank-card {
+        padding: 7px 8px;
+        min-height: 52px;
+        gap: 8px;
+      }
+      .tank-preview {
+        width: 46px;
+        height: 34px;
+      }
+      .tank-preview .tank-preview-hull,
+      .tank-preview .tank-preview-turret {
+        width: 36px;
+      }
+      .map-config-grid,
+      .settings-grid {
+        grid-template-columns: 1fr;
+        gap: 10px;
+      }
+      .chip-grid-4 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .start-row {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 8px;
+      }
+      .controls-summary {
+        justify-content: center;
+        text-align: center;
+        font-size: 11px;
+      }
+      .start-btn {
+        width: 100%;
+      }
+      .career-profile-grid,
+      .ach-grid,
+      .skins-grid {
+        grid-template-columns: 1fr;
+      }
+      .career-subtabs {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .gameover-stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .go-scoreboard .col-tank {
+        display: none;
+      }
+    }
+
+    /* ================= RESPONSIVE: LANDSCAPE PHONE (e.g. 844x390) ================= */
+    @media (max-height: 460px) {
+      #title-screen {
+        justify-content: center;
+        padding:
+          max(6px, var(--safe-top))
+          max(14px, calc(var(--safe-right) + 8px))
+          max(6px, var(--safe-bottom))
+          max(14px, calc(var(--safe-left) + 8px));
+        gap: 5px;
+      }
+      #title-screen[data-title-view="home"] {
+        justify-content: space-between;
+        padding:
+          max(8px, calc(var(--safe-top) + 4px))
+          max(18px, calc(var(--safe-right) + 10px))
+          max(8px, calc(var(--safe-bottom) + 4px))
+          max(18px, calc(var(--safe-left) + 10px));
+      }
+      #main-menu-home {
+        flex-direction: row;
+        align-items: flex-end;
+        gap: 14px;
+        padding: 4px 0 2px;
+      }
+      .mm-nav-column {
+        width: min(460px, 62%);
+        gap: 6px;
+        margin: auto 0;
+      }
+      .mm-nav-kicker {
+        display: none;
+      }
+      .mm-nav-list {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 7px;
+      }
+      .mm-btn {
+        min-height: 48px;
+        padding: 6px 10px;
+        gap: 8px;
+      }
+      .mm-btn.mm-btn-primary {
+        grid-column: 1 / -1;
+        min-height: 48px;
+        padding: 6px 12px;
+      }
+      #btn-menu-about {
+        grid-column: 1 / -1;
+        min-height: 40px;
+        padding: 5px 10px;
+      }
+      .about-sections {
+        gap: 6px;
+      }
+      .about-section-card {
+        padding: 7px 10px;
+        gap: 5px;
+      }
+      .about-section-head {
+        font-size: 12px;
+      }
+      .about-field-box.about-field-intro {
+        min-height: 52px;
+      }
+      .about-field-box.about-field-dev,
+      .about-field-box.about-field-git {
+        min-height: 36px;
+      }
+      .mm-btn-icon {
+        width: 28px;
+        height: 28px;
+      }
+      .mm-btn-title {
+        font-size: 14px;
+        letter-spacing: 1px;
+      }
+      .mm-btn.mm-btn-primary .mm-btn-title {
+        font-size: 16px;
+      }
+      .mm-btn-sub {
+        font-size: 10px;
+      }
+      .mm-btn-arrow {
+        display: none;
+      }
+      .mm-live-panel {
+        flex-direction: column;
+        align-items: flex-end;
+        gap: 6px;
+      }
+      .mm-live-pill {
+        font-size: 11px;
+        padding: 4px 9px;
+      }
+      .mm-mini-btn {
+        min-height: 32px;
+        padding: 4px 9px;
+        font-size: 11px;
+      }
+      .subpage-bar {
+        padding-bottom: 5px;
+      }
+      .btn-back-menu {
+        min-height: 32px;
+        padding: 4px 10px;
+        font-size: 11px;
+      }
+      .subpage-title {
+        font-size: 12px;
+      }
+      .pixel-logo {
+        gap: 8px;
+      }
+      .pixel-logo-emblem {
+        width: 40px;
+        height: 30px;
+      }
+      .pixel-logo-svg {
+        width: 32px;
+        height: 22px;
+      }
+      .title-main {
+        font-size: 18px;
+        letter-spacing: 2px;
+      }
+      .title-subrow {
+        display: none;
+      }
+      .profile-badge {
+        padding: 2px 8px 2px 4px;
+      }
+      .profile-badge-avatar {
+        width: 24px;
+        height: 24px;
+      }
+      .profile-badge-avatar .avatar-svg {
+        width: 20px;
+        height: 20px;
+      }
+      .lobby-summary-pill {
+        display: inline-flex;
+        font-size: 11px;
+        padding: 3px 9px;
+      }
+      .command-deck {
+        padding: 7px 10px;
+        gap: 7px;
+      }
+      .lobby-tab-btn {
+        flex-direction: row;
+        min-height: 34px;
+        padding: 4px 6px;
+        font-size: 11px;
+        gap: 5px;
+      }
+      .lobby-tab-tag {
+        display: inline-block;
+        font-size: 10px;
+      }
+      /* Side-by-side inside Tank Tab on short landscape phones so enlarged preview stays visible! */
+      #panel-tanks.tab-active {
+        display: grid;
+        grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+        gap: 9px;
+        align-items: stretch;
+      }
+      .tank-spotlight {
+        grid-template-columns: 122px minmax(0, 1fr);
+        gap: 10px;
+        padding: 7px 9px;
+      }
+      .spotlight-skin-row {
+        display: none;
+      }
+      .career-sub-btn {
+        min-height: 30px;
+        padding: 4px 6px;
+        font-size: 11px;
+      }
+      .career-card {
+        padding: 7px 9px;
+        gap: 6px;
+      }
+      .ach-grid,
+      .skins-grid {
+        max-height: 150px;
+      }
+      .save-textarea {
+        height: 68px;
+      }
+      .gameover-card {
+        padding: 10px 14px;
+        gap: 7px;
+      }
+      .gameover-title {
+        font-size: 22px;
+      }
+      .go-scoreboard-wrap {
+        max-height: 110px;
+      }
+      .spotlight-preview {
+        min-height: 118px;
+      }
+      .spotlight-canvas {
+        min-height: 118px;
+      }
+      .spotlight-preview::before {
+        width: 86px;
+        height: 86px;
+      }
+      .spotlight-bay-tag,
+      .spotlight-status-tag {
+        display: none;
+      }
+      .spotlight-ctrl-btn {
+        padding: 3px 5px;
+        font-size: 9px;
+      }
+      .spotlight-name {
+        font-size: 14px;
+      }
+      .spotlight-role {
+        font-size: 10px;
+        padding: 1px 6px;
+      }
+      .spotlight-desc {
+        display: none;
+      }
+      .spotlight-stats {
+        grid-template-columns: 1fr;
+        gap: 4px;
+        padding-top: 4px;
+      }
+      .stat-row {
+        font-size: 11px;
+        gap: 5px;
+      }
+      .tank-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 5px;
+        align-content: stretch;
+      }
+      .tank-card {
+        padding: 5px 7px;
+        min-height: 40px;
+        gap: 7px;
+      }
+      .tank-preview {
+        width: 40px;
+        height: 30px;
+      }
+      .tank-preview .tank-preview-hull,
+      .tank-preview .tank-preview-turret {
+        width: 32px;
+      }
+      .tank-name {
+        font-size: 11px;
+      }
+      .tank-role {
+        font-size: 10px;
+      }
+      .map-config-grid,
+      .settings-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .config-col {
+        gap: 6px;
+      }
+      .config-section {
+        gap: 4px;
+      }
+      .tac-btn {
+        min-height: 34px;
+        padding: 4px 6px;
+      }
+      .chip-sub {
+        display: none;
+      }
+      .setup-hint {
+        font-size: 11px;
+        padding: 4px 8px;
+      }
+      .settings-card {
+        padding: 8px;
+        gap: 7px;
+      }
+      .guide-item {
+        padding: 5px 7px;
+        font-size: 11px;
+      }
+      .start-row {
+        flex-direction: row;
+        align-items: center;
+        padding-top: 6px;
+        gap: 8px;
+      }
+      .controls-summary {
+        font-size: 11px;
+        text-align: left;
+        justify-content: flex-start;
+      }
+      .start-btn {
+        width: auto;
+        font-size: 15px;
+        padding: 6px 20px;
+        min-height: 36px;
+      }
+    }
+
+    #hud-screen.touch-ui-active .hud-abilities {
+      display: none;
+    }
+
+    #hud-screen.touch-ui-active .player-hud {
+      bottom: max(12px, calc(var(--safe-bottom) + 8px));
+      padding: 4px 8px;
+      gap: 6px;
+    }
+
+    #hud-screen.touch-ui-active .hud-tank-meta {
+      min-width: 122px;
+      max-width: 138px;
+    }
+
+    #hud-screen.touch-ui-active .hud-tank-title {
+      font-size: 11px;
+      gap: 4px;
+    }
+
+    #hud-screen.touch-ui-active .hud-drive-telemetry {
+      padding: 1px 4px;
+      gap: 4px;
+    }
+
+    #hud-screen.touch-ui-active .hud-gear-badge {
+      min-width: 28px;
+      font-size: 9px;
+      padding: 1px 3px;
+    }
+
+    #hud-screen.touch-ui-active .hud-speed-readout {
+      font-size: 10px;
+    }
+
+    #hud-screen.touch-ui-active .hud-drive-mode-tag {
+      font-size: 9px;
+      padding: 1px 3px;
+    }
+
+    @media (max-width: 560px) {
+      #hud-screen.touch-ui-active .stick-zone {
+        width: 106px;
+        height: 106px;
+        bottom: max(22px, calc(var(--safe-bottom) + 16px));
+      }
+      #hud-screen.touch-ui-active #stick-move-zone {
+        left: max(10px, calc(var(--safe-left) + 6px));
+      }
+      #hud-screen.touch-ui-active #stick-aim-zone {
+        right: max(10px, calc(var(--safe-right) + 6px));
+      }
+      #hud-screen.touch-ui-active .stick-base {
+        width: 92px;
+        height: 92px;
+      }
+      #hud-screen.touch-ui-active .stick-knob {
+        width: 42px;
+        height: 42px;
+      }
+      #hud-screen.touch-ui-active .touch-fire-btn {
+        right: max(122px, calc(var(--safe-right) + 118px));
+        bottom: max(98px, calc(var(--safe-bottom) + 92px));
+        width: 52px;
+        height: 52px;
+      }
+      #hud-screen.touch-ui-active .touch-abilities {
+        right: max(14px, calc(var(--safe-right) + 10px));
+        bottom: max(154px, calc(var(--safe-bottom) + 148px));
+        gap: 10px;
+      }
+      #hud-screen.touch-ui-active .touch-ability-btn {
+        width: 52px;
+        height: 52px;
+      }
+    }
+
+    @media (pointer: coarse), (max-height: 450px) {
+      /* Keep top-left clear of host Play menu on phones; move minimap to top-right under utils */
+      .minimap-wrap {
+        left: auto;
+        right: max(10px, calc(var(--safe-right) + 8px));
+        top: max(50px, calc(var(--safe-top) + 46px));
+      }
+      #minimap-canvas {
+        width: 96px;
+        height: 66px;
+      }
+      .minimap-caption {
+        display: none;
+      }
+      #kill-feed {
+        display: none;
+      }
+      .player-hud {
+        bottom: max(10px, calc(var(--safe-bottom) + 6px));
+        padding: 4px 8px;
+        gap: 6px;
+      }
+      .hud-tank-meta {
+        min-width: 118px;
+      }
+      .hud-tank-title {
+        font-size: 11px;
+        gap: 4px;
+      }
+      .hud-drive-telemetry {
+        padding: 1px 4px;
+        gap: 4px;
+      }
+      .hud-gear-badge {
+        min-width: 28px;
+        font-size: 9px;
+        padding: 1px 3px;
+      }
+      .hud-speed-readout {
+        font-size: 10px;
+      }
+      .hud-drive-mode-tag {
+        display: none;
+      }
+      .hud-abilities {
+        display: none;
+      }
+      .stick-zone {
+        width: 112px;
+        height: 112px;
+      }
+      .stick-base {
+        width: 96px;
+        height: 96px;
+      }
+      .touch-abilities {
+        bottom: max(142px, calc(var(--safe-bottom) + 136px));
+      }
+      .touch-ability-btn {
+        width: 52px;
+        height: 52px;
+      }
+      .touch-fire-btn {
+        right: max(136px, calc(var(--safe-right) + 130px));
+        bottom: max(92px, calc(var(--safe-bottom) + 86px));
+        width: 52px;
+        height: 52px;
+      }
+      .touch-fire-icon {
+        width: 12px;
+        height: 12px;
+      }
+      .touch-fire-title {
+        font-size: 11px;
+      }
+      .touch-fire-sub {
+        font-size: 9px;
+      }
+      #radio-cmd-bar {
+        top: max(54px, calc(var(--safe-top) + 50px));
+        left: max(10px, calc(var(--safe-left) + 8px));
+        width: auto;
+      }
+      .radio-toggle-btn {
+        min-height: 36px;
+        min-width: 44px;
+        padding: 6px 10px;
+        font-size: 12px;
+      }
+      .radio-cmd-btn {
+        min-height: 36px;
+        padding: 6px 10px;
+        font-size: 12px;
+      }
+      .radio-key {
+        display: none;
+      }
+      #radio-toast {
+        bottom: max(68px, calc(var(--safe-bottom) + 64px));
+        padding: 5px 10px;
+        gap: 6px;
+      }
+      .radio-toast-sender {
+        font-size: 11px;
+      }
+      .radio-toast-msg {
+        font-size: 12px;
+      }
+    }
+  
+    .portal{display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:50%;background:rgba(18,28,22,.8);border:1px solid #ffffff40;color:#f5f9ff;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
+    .portal:focus-visible,.portal:hover{outline:2px solid var(--accent-amber)}
+    #about-git-content a{color:#ffcd79;overflow-wrap:anywhere}
+    button,a{touch-action:manipulation}
+    .profile-badge{min-height:44px}
+    #badge-nickname{white-space:nowrap;max-width:9em;overflow:hidden;text-overflow:ellipsis}
+    @media(max-width:600px){
+      .pixel-logo-emblem,.title-subrow,.lobby-summary-pill{display:none}
+      .title-header{flex-wrap:nowrap;justify-content:space-between;gap:4px}
+      .pixel-logo{gap:8px}
+      .title-main{font-size:clamp(16px,4.6vw,22px);letter-spacing:1px;white-space:nowrap}
+      #badge-nickname{max-width:4.2em}
+      .profile-badge{padding:3px;gap:3px}
+    }
+    @media(max-width:365px){.profile-badge-meta{display:none}}
+    @media(prefers-reduced-transparency:reduce),(prefers-contrast:more){.portal{background:#111c16;border-color:white;backdrop-filter:none}}
+    @media(prefers-reduced-motion:reduce){.mm-spark,.mm-scanlines{display:none}#title-screen *{animation:none!important;transition:none!important}}
+    @media(max-width:560px) and (pointer:coarse){
+      .minimap-wrap{top:calc(max(6px,var(--safe-top)) + 94px)}
+      #tactical-banner,#tactical-banner.show{left:max(8px,var(--safe-left));transform:none;max-width:calc(100vw - 136px);white-space:normal;text-align:left;padding:6px 8px}
+    }
+  </style>
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <div id="ui-root">
+    <!-- TITLE SCREEN (DYNAMIC PIXEL-ART MAIN MENU + SUB-PAGES) -->
+    <div id="title-screen" data-title-view="home">
+      <!-- Subtle Pixel Scanline & Drifting Sparks Atmosphere over Live Battlefield -->
+      <div class="mm-atmosphere" aria-hidden="true">
+        <div class="mm-scanlines"></div>
+        <span class="mm-spark s1"></span>
+        <span class="mm-spark s2"></span>
+        <span class="mm-spark s3"></span>
+        <span class="mm-spark s4"></span>
+        <span class="mm-spark s5"></span>
+        <span class="mm-spark s6"></span>
+      </div>
+
+      <!-- Top Pixel-Art Game Logo & Commander Profile Badge -->
+      <div class="title-header">
+        <div class="pixel-logo">
+          <a class="portal" href="https://liminglab.cn/#games" aria-label="返回门户" title="返回门户">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7M5 9v11h5v-6h4v6h5V9"/></svg>
+          </a>
+          <div class="pixel-logo-emblem" aria-hidden="true">
+            <!-- Crisp Pixel-Art Armored Tank Crest Logo -->
+            <svg class="pixel-logo-svg" viewBox="0 0 24 16" shape-rendering="crispEdges">
+              <!-- Outer shield & star highlight -->
+              <rect x="10" y="1" width="4" height="1" fill="#ffd470" />
+              <rect x="8" y="2" width="8" height="2" fill="#f2a93b" />
+              <!-- Gun barrel -->
+              <rect x="14" y="4" width="9" height="2" fill="#d8e3cf" />
+              <rect x="21" y="3" width="2" height="4" fill="#f2a93b" />
+              <!-- Turret -->
+              <rect x="6" y="4" width="9" height="4" fill="#7c966c" />
+              <rect x="7" y="5" width="6" height="2" fill="#a8c296" />
+              <rect x="9" y="5" width="2" height="2" fill="#242e22" />
+              <!-- Hull -->
+              <rect x="3" y="8" width="16" height="3" fill="#5e7552" />
+              <rect x="5" y="9" width="12" height="1" fill="#8aa67a" />
+              <!-- Tracks -->
+              <rect x="1" y="11" width="20" height="3" fill="#262e27" />
+              <rect x="2" y="12" width="18" height="1" fill="#414d43" />
+              <!-- Road wheels -->
+              <rect x="3" y="12" width="2" height="2" fill="#f2a93b" />
+              <rect x="7" y="12" width="2" height="2" fill="#f2a93b" />
+              <rect x="11" y="12" width="2" height="2" fill="#f2a93b" />
+              <rect x="15" y="12" width="2" height="2" fill="#f2a93b" />
+              <rect x="18" y="12" width="2" height="2" fill="#f2a93b" />
+            </svg>
+          </div>
+          <div class="pixel-logo-text">
+            <h1 class="title-main">像素装甲战线</h1>
+            <div class="title-subrow">
+              <span class="title-badge">战术装甲竞技</span>
+              <span class="title-en">PIXEL ARMOR FRONTLINE</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="header-right-group">
+          <button type="button" class="profile-badge" id="lobby-profile-badge" title="查看生涯档案">
+            <span class="profile-badge-avatar" id="badge-avatar"></span>
+            <span class="profile-badge-meta">
+              <span class="profile-badge-top">
+                <span id="badge-nickname">无畏车长</span>
+                <span class="profile-lv-pill" id="badge-level">Lv.1</span>
+              </span>
+              <span class="profile-badge-xp"><span class="profile-badge-xp-fill" id="badge-xp-fill" style="width:0%"></span></span>
+            </span>
+          </button>
+
+          <div class="lobby-summary-pill" id="lobby-summary-pill">
+            <span class="pill-dot"></span>
+            <span id="lobby-summary-text">3V3 · 据点争夺 · 春·绿野 · 晴朗</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dynamic Main Menu Home (5 Pixel-Art Entries over Live Battlefield) -->
+      <div id="main-menu-home">
+        <nav class="mm-nav-column" aria-label="主菜单">
+          <div class="mm-nav-kicker">COMMAND MENU // 战术指令</div>
+          <div class="mm-nav-list">
+            <button type="button" class="mm-btn mm-btn-primary" id="btn-menu-continue" data-gate="loading" disabled>
+              <span class="mm-btn-icon"><span data-px-icon="play" data-px-size="lg"></span></span>
+              <span class="mm-btn-body">
+                <span class="mm-btn-title" id="mm-continue-title">装甲预热中...</span>
+                <span class="mm-btn-sub" id="mm-continue-sub">默认出击 · M1A2 · 3V3 · 据点争夺</span>
+              </span>
+              <span class="mm-btn-arrow" aria-hidden="true">&gt;</span>
+            </button>
+
+            <button type="button" class="mm-btn" id="btn-menu-quick">
+              <span class="mm-btn-icon"><span data-px-icon="map"></span></span>
+              <span class="mm-btn-body">
+                <span class="mm-btn-title">快速对战</span>
+                <span class="mm-btn-sub" id="mm-quick-sub">3V3 · 据点争夺 · 春·绿野 · 晴朗</span>
+              </span>
+              <span class="mm-btn-arrow" aria-hidden="true">&gt;</span>
+            </button>
+
+            <button type="button" class="mm-btn" id="btn-menu-garage">
+              <span class="mm-btn-icon"><span data-px-icon="tank"></span></span>
+              <span class="mm-btn-body">
+                <span class="mm-btn-title">战车车库</span>
+                <span class="mm-btn-sub" id="mm-garage-sub">当前整备：M1A2 艾布拉姆斯 · 6辆主战坦克</span>
+              </span>
+              <span class="mm-btn-arrow" aria-hidden="true">&gt;</span>
+            </button>
+
+            <button type="button" class="mm-btn" id="btn-menu-career">
+              <span class="mm-btn-icon"><span data-px-icon="career"></span></span>
+              <span class="mm-btn-body">
+                <span class="mm-btn-title">生涯档案</span>
+                <span class="mm-btn-sub" id="mm-career-sub">Lv.1 · 成就 0/8 · 涂装 1/8</span>
+              </span>
+              <span class="mm-btn-arrow" aria-hidden="true">&gt;</span>
+            </button>
+
+            <button type="button" class="mm-btn" id="btn-menu-settings">
+              <span class="mm-btn-icon"><span data-px-icon="gear"></span></span>
+              <span class="mm-btn-body">
+                <span class="mm-btn-title">游戏设置</span>
+                <span class="mm-btn-sub" id="mm-settings-sub">音效开 · 触控自动 · 操作指南</span>
+              </span>
+              <span class="mm-btn-arrow" aria-hidden="true">&gt;</span>
+            </button>
+
+            <button type="button" class="mm-btn" id="btn-menu-about">
+              <span class="mm-btn-icon"><span data-px-icon="info"></span></span>
+              <span class="mm-btn-body">
+                <span class="mm-btn-title">关于游戏</span>
+                <span class="mm-btn-sub">介绍信息 · 开发者 · Git 地址</span>
+              </span>
+              <span class="mm-btn-arrow" aria-hidden="true">&gt;</span>
+            </button>
+          </div>
+        </nav>
+
+        <div class="mm-live-panel">
+          <div class="mm-live-pill">
+            <span class="mm-live-dot" aria-hidden="true"></span>
+            <span id="mm-live-env">战区实时演习 · 春·绿野 · 晴朗</span>
+          </div>
+          <div class="mm-live-actions">
+            <button type="button" class="mm-mini-btn" id="btn-mm-mute" title="切换静音">
+              <span data-px-icon="sound_on" data-px-size="sm"></span>
+              <span>音效: 开</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- About Game Sub-Page -->
+      <div class="command-deck" id="about-deck" role="region" aria-label="关于游戏">
+        <div class="subpage-bar">
+          <button type="button" class="btn-back-menu" id="btn-about-back">
+            <span data-px-icon="back" data-px-size="sm"></span>
+            <span>返回主菜单</span>
+          </button>
+          <div class="subpage-title">
+            <span class="subpage-title-sep">//</span>
+            <span>关于游戏</span>
+          </div>
+        </div>
+
+        <div class="about-sections">
+          <section class="about-section-card" aria-labelledby="about-intro-label">
+            <h2 class="about-section-head" id="about-intro-label">
+              <span data-px-icon="info" data-px-size="sm"></span>
+              <span>介绍信息</span>
+            </h2>
+            <div class="about-field-box about-field-intro" id="about-intro-content">驾驶六款主战坦克，在四季战场中争夺据点、护送旗帜或歼灭敌军。支持 3v3、5v5 和 8v8 人机对战，可在战前设置中开启夜战与战争迷雾。</div>
+          </section>
+
+          <section class="about-section-card" aria-labelledby="about-dev-label">
+            <h2 class="about-section-head" id="about-dev-label">
+              <span data-px-icon="career" data-px-size="sm"></span>
+              <span>开发者信息</span>
+            </h2>
+            <div class="about-field-box about-field-dev" id="about-dev-content">Liming Lab · 向日葵 × 黎明 × 织光<br>原型由 Google Labs Pillowfort 辅助制作。游戏美术及音频由 AI 生成。</div>
+          </section>
+
+          <section class="about-section-card" aria-labelledby="about-git-label">
+            <h2 class="about-section-head" id="about-git-label">
+              <span data-px-icon="git" data-px-size="sm"></span>
+              <span>Git 地址</span>
+            </h2>
+            <div class="about-field-box about-field-git" id="about-git-content"><a href="https://github.com/daswe-studio/pixel-armor-frontline" target="_blank" rel="noopener noreferrer">daswe-studio/pixel-armor-frontline</a></div>
+          </section>
+        </div>
+      </div>
+
+      <!-- Command Deck Sub-Pages with Back to Main Menu + 4 Independent Tabs -->
+      <div class="command-deck">
+        <div class="subpage-bar">
+          <button type="button" class="btn-back-menu" id="btn-back-main-menu">
+            <span data-px-icon="back" data-px-size="sm"></span>
+            <span>返回主菜单</span>
+          </button>
+          <div class="subpage-title">
+            <span class="subpage-title-sep">//</span>
+            <span id="subpage-title-text">战车车库</span>
+          </div>
+        </div>
+
+        <div class="lobby-tabs" id="lobby-tabs" role="tablist">
+          <button type="button" class="lobby-tab-btn active" data-lobby-tab="tanks" role="tab" aria-selected="true">
+            <span class="tab-icon-slot" data-px-icon="tank"></span>
+            <span>战车车库</span>
+            <span class="lobby-tab-tag" id="tab-tank-tag">M1A2</span>
+          </button>
+          <button type="button" class="lobby-tab-btn" data-lobby-tab="map" role="tab" aria-selected="false">
+            <span class="tab-icon-slot" data-px-icon="map"></span>
+            <span>快速对战</span>
+            <span class="lobby-tab-tag" id="tab-map-tag">3V3 · 春</span>
+          </button>
+          <button type="button" class="lobby-tab-btn" data-lobby-tab="career" role="tab" aria-selected="false">
+            <span class="tab-icon-slot" data-px-icon="career"></span>
+            <span>生涯档案</span>
+            <span class="lobby-tab-tag" id="tab-career-tag">Lv.1</span>
+          </button>
+          <button type="button" class="lobby-tab-btn" data-lobby-tab="settings" role="tab" aria-selected="false">
+            <span class="tab-icon-slot" data-px-icon="gear"></span>
+            <span>游戏设置</span>
+            <span class="lobby-tab-tag" id="tab-settings-tag">音效开</span>
+          </button>
+        </div>
+
+        <div class="lobby-stage">
+          <!-- TAB 1: TANK SELECTION -->
+          <div class="lobby-panel tab-active" id="panel-tanks" role="tabpanel">
+            <div class="tank-spotlight" id="tank-spotlight"></div>
+            <div class="tank-grid" id="tank-grid"></div>
+          </div>
+
+          <!-- TAB 2: MAP & MODE CONFIG -->
+          <div class="lobby-panel" id="panel-map" role="tabpanel">
+            <div class="map-config-grid">
+              <div class="config-col">
+                <div class="config-section">
+                  <span class="config-label"><span data-px-icon="squad" data-px-size="sm"></span>编队规模</span>
+                  <div class="chip-grid-3">
+                    <button type="button" class="tac-btn active" id="mode-3v3" data-mode="3v3">
+                      <span class="chip-main">3V3</span>
+                      <span class="chip-sub">战术小队</span>
+                    </button>
+                    <button type="button" class="tac-btn" id="mode-5v5" data-mode="5v5">
+                      <span class="chip-main">5V5</span>
+                      <span class="chip-sub">装甲连战</span>
+                    </button>
+                    <button type="button" class="tac-btn" id="mode-8v8" data-mode="8v8">
+                      <span class="chip-main">8V8</span>
+                      <span class="chip-sub">重装会战</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="config-section">
+                  <span class="config-label"><span data-px-icon="domination" data-px-size="sm"></span>作战模式</span>
+                  <div class="chip-grid-2">
+                    <button type="button" class="tac-btn active" data-battle="domination">
+                      <span class="tac-btn-row"><span data-px-icon="domination" data-px-size="sm"></span><span class="chip-main">据点争夺</span></span>
+                      <span class="chip-sub">占领中央赢积分</span>
+                    </button>
+                    <button type="button" class="tac-btn" data-battle="tdm">
+                      <span class="tac-btn-row"><span data-px-icon="tdm" data-px-size="sm"></span><span class="chip-main">团队歼灭</span></span>
+                      <span class="chip-sub">率先达击毁数</span>
+                    </button>
+                    <button type="button" class="tac-btn" data-battle="ctf">
+                      <span class="tac-btn-row"><span data-px-icon="ctf" data-px-size="sm"></span><span class="chip-main">夺旗大战</span></span>
+                      <span class="chip-sub">夺取敌旗护送</span>
+                    </button>
+                    <button type="button" class="tac-btn" data-battle="blitz">
+                      <span class="tac-btn-row"><span data-px-icon="blitz" data-px-size="sm"></span><span class="chip-main">闪电突袭</span></span>
+                      <span class="chip-sub">90s 极速双倍</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="config-section">
+                  <span class="config-label"><span data-px-icon="night" data-px-size="sm"></span>夜战模式（大灯探照）</span>
+                  <div class="chip-grid-2">
+                    <button type="button" class="tac-btn active" data-night-mode="off">
+                      <span class="chip-main">关闭（日间）</span>
+                      <span class="chip-sub">标准白昼视野</span>
+                    </button>
+                    <button type="button" class="tac-btn" data-night-mode="on">
+                      <span class="chip-main">开启夜战</span>
+                      <span class="chip-sub">暗夜潜行与遭遇</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="config-col">
+                <div class="config-section">
+                  <span class="config-label"><span data-px-icon="map" data-px-size="sm"></span>四季地图</span>
+                  <div class="chip-grid-4">
+                    <button type="button" class="tac-btn season-btn active" data-season="spring">
+                      <span class="tac-btn-row"><span data-px-icon="spring" data-px-size="sm"></span><span class="chip-main">春·绿野</span></span>
+                    </button>
+                    <button type="button" class="tac-btn season-btn" data-season="summer">
+                      <span class="tac-btn-row"><span data-px-icon="summer" data-px-size="sm"></span><span class="chip-main">夏·烈日</span></span>
+                    </button>
+                    <button type="button" class="tac-btn season-btn" data-season="autumn">
+                      <span class="tac-btn-row"><span data-px-icon="autumn" data-px-size="sm"></span><span class="chip-main">秋·落叶</span></span>
+                    </button>
+                    <button type="button" class="tac-btn season-btn" data-season="winter">
+                      <span class="tac-btn-row"><span data-px-icon="winter" data-px-size="sm"></span><span class="chip-main">冬·雪原</span></span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="config-section">
+                  <span class="config-label"><span data-px-icon="dynamic" data-px-size="sm"></span>天气模式</span>
+                  <div class="chip-grid-3">
+                    <button type="button" class="tac-btn active" data-weather="clear">
+                      <span class="tac-btn-row"><span data-px-icon="clear" data-px-size="sm"></span><span>晴朗</span></span>
+                    </button>
+                    <button type="button" class="tac-btn" data-weather="rain">
+                      <span class="tac-btn-row"><span data-px-icon="rain" data-px-size="sm"></span><span>暴雨</span></span>
+                    </button>
+                    <button type="button" class="tac-btn" data-weather="snow">
+                      <span class="tac-btn-row"><span data-px-icon="snow" data-px-size="sm"></span><span>暴雪</span></span>
+                    </button>
+                    <button type="button" class="tac-btn" data-weather="fog">
+                      <span class="tac-btn-row"><span data-px-icon="fog" data-px-size="sm"></span><span>迷雾</span></span>
+                    </button>
+                    <button type="button" class="tac-btn" data-weather="sandstorm">
+                      <span class="tac-btn-row"><span data-px-icon="sandstorm" data-px-size="sm"></span><span>沙尘</span></span>
+                    </button>
+                    <button type="button" class="tac-btn" data-weather="dynamic">
+                      <span class="tac-btn-row"><span data-px-icon="dynamic" data-px-size="sm"></span><span>动态</span></span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="config-section">
+                  <span class="config-label"><span data-px-icon="crosshair" data-px-size="sm"></span>AI 难度</span>
+                  <div class="chip-grid-3">
+                    <button type="button" class="tac-btn" data-ai-diff="easy">
+                      <span class="chip-main">简单</span>
+                      <span class="chip-sub">温和练手</span>
+                    </button>
+                    <button type="button" class="tac-btn active" data-ai-diff="normal">
+                      <span class="chip-main">普通</span>
+                      <span class="chip-sub">标准战术</span>
+                    </button>
+                    <button type="button" class="tac-btn" data-ai-diff="hard">
+                      <span class="chip-main">困难</span>
+                      <span class="chip-sub">精准协同</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="config-section">
+                  <span class="config-label"><span data-px-icon="fog" data-px-size="sm"></span>战争迷雾（公平视野）</span>
+                  <div class="chip-grid-2">
+                    <button type="button" class="tac-btn active" data-fog-of-war="off">
+                      <span class="chip-main">关闭（默认）</span>
+                      <span class="chip-sub">全图标准视野</span>
+                    </button>
+                    <button type="button" class="tac-btn" data-fog-of-war="on">
+                      <span class="chip-main">开启迷雾</span>
+                      <span class="chip-sub">人机同规则探索</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="setup-hint" id="setup-hint">占领中央据点并击毁敌军赢取积分 · 春季绿野（晴朗）</div>
+          </div>
+
+          <!-- TAB 3: CAREER SYSTEM -->
+          <div class="lobby-panel" id="panel-career" role="tabpanel">
+            <div class="career-subtabs" role="tablist">
+              <button type="button" class="career-sub-btn active" data-career-sub="profile">
+                <span data-px-icon="career" data-px-size="sm"></span>
+                <span>档案战绩</span>
+              </button>
+              <button type="button" class="career-sub-btn" data-career-sub="history">
+                <span data-px-icon="clock" data-px-size="sm"></span>
+                <span>战绩记录</span>
+                <span class="career-sub-count" id="career-history-count">0/20</span>
+              </button>
+              <button type="button" class="career-sub-btn" data-career-sub="achievements">
+                <span data-px-icon="trophy" data-px-size="sm"></span>
+                <span>成就勋章</span>
+                <span class="career-sub-count" id="career-ach-count">0/14</span>
+              </button>
+              <button type="button" class="career-sub-btn" data-career-sub="skins">
+                <span data-px-icon="skin" data-px-size="sm"></span>
+                <span>外观收藏</span>
+                <span class="career-sub-count" id="career-skin-count">1/12</span>
+              </button>
+              <button type="button" class="career-sub-btn" data-career-sub="save">
+                <span data-px-icon="save" data-px-size="sm"></span>
+                <span>本地存档</span>
+              </button>
+            </div>
+
+            <!-- SUB 1: PROFILE & STATS -->
+            <div class="career-subpanel sub-active" id="career-sub-profile">
+              <div class="career-profile-grid">
+                <div class="career-card">
+                  <div class="profile-hero-row">
+                    <div class="profile-avatar-frame" id="career-avatar-main"></div>
+                    <div class="profile-id-block">
+                      <div class="nickname-edit-row">
+                        <input type="text" class="pixel-input" id="career-nickname-input" maxlength="12" placeholder="输入车长昵称" aria-label="车长昵称">
+                        <button type="button" class="mini-tac-btn" id="btn-save-nickname">
+                          <span data-px-icon="check" data-px-size="sm"></span>
+                          <span>保存</span>
+                        </button>
+                      </div>
+                      <div class="rank-title-strip">
+                        <span class="rank-badge-pill" id="career-rank-badge">列兵</span>
+                        <span class="title-badge-pill" id="career-title-badge">装甲新兵</span>
+                      </div>
+                      <div class="xp-bar-block">
+                        <div class="xp-bar-head">
+                          <strong id="career-level-label">Lv.1</strong>
+                          <span id="career-xp-label">0 / 200 EXP</span>
+                        </div>
+                        <div class="xp-track"><div class="xp-fill" id="career-xp-fill" style="width:0%"></div></div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="config-label"><span data-px-icon="edit" data-px-size="sm"></span>选择像素头像（仅外观）</div>
+                  <div class="avatar-picker-grid" id="career-avatar-grid"></div>
+                  <div class="avatar-unlock-note" id="career-avatar-note">当前头像：钢铁车长（初始解锁）</div>
+                  <div class="config-label" style="margin-top:6px;"><span data-px-icon="star" data-px-size="sm"></span>佩戴荣誉称号（仅展示）</div>
+                  <div class="title-picker-grid" id="career-title-grid"></div>
+                </div>
+
+                <div class="career-card">
+                  <div class="config-label"><span data-px-icon="star" data-px-size="sm"></span>生涯战绩统计</div>
+                  <div class="career-stats-grid" id="career-stats-grid"></div>
+                  <div class="most-used-tank-row" id="career-most-tank"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- SUB 1.5: RECENT 20 MATCH HISTORY -->
+            <div class="career-subpanel" id="career-sub-history">
+              <div class="history-list" id="career-history-list">
+                <div class="history-empty">暂无最近对局记录，完成战斗后自动记录最近 20 场战绩。</div>
+              </div>
+            </div>
+
+            <!-- SUB 2: ACHIEVEMENTS -->
+            <div class="career-subpanel" id="career-sub-achievements">
+              <div class="ach-grid" id="career-ach-grid"></div>
+            </div>
+
+            <!-- SUB 3: COSMETIC SKINS -->
+            <div class="career-subpanel" id="career-sub-skins">
+              <div class="cosmetic-notice">
+                <span data-px-icon="skin" data-px-size="sm"></span>
+                <span>所有像素迷彩涂装、军衔与称号均仅用于外观展示，绝不提供任何火力、装甲或机动数值优势。</span>
+              </div>
+              <div class="skins-grid" id="career-skins-grid"></div>
+            </div>
+
+            <!-- SUB 4: LOCAL SAVE IMPORT/EXPORT -->
+            <div class="career-subpanel" id="career-sub-save">
+              <div class="save-panel-card">
+                <div class="cosmetic-notice">
+                  <span data-px-icon="save" data-px-size="sm"></span>
+                  <span>自动保存已开启：每场战绩、等级、勋章与涂装均实时保存在本地存储中，完全向后兼容旧版存档。</span>
+                </div>
+                <div class="save-actions-row">
+                  <button type="button" class="mini-tac-btn" id="btn-export-save">
+                    <span data-px-icon="export" data-px-size="sm"></span>
+                    <span>导出存档 (复制并下载)</span>
+                  </button>
+                  <button type="button" class="mini-tac-btn secondary" id="btn-import-save-text">
+                    <span data-px-icon="import" data-px-size="sm"></span>
+                    <span>导入下方 JSON</span>
+                  </button>
+                  <button type="button" class="mini-tac-btn secondary" id="btn-import-save-file">
+                    <span data-px-icon="save" data-px-size="sm"></span>
+                    <span>选择 JSON 文件</span>
+                  </button>
+                  <input type="file" id="career-save-file-input" accept=".json,application/json" class="hidden">
+                </div>
+                <textarea class="save-textarea" id="career-save-textarea" placeholder="点击“导出存档”生成 JSON 备份，或将存档 JSON 粘贴至此处后点击“导入下方 JSON”..."></textarea>
+                <div class="save-feedback" id="career-save-feedback"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- TAB 4: GAME SETTINGS -->
+          <div class="lobby-panel" id="panel-settings" role="tabpanel">
+            <div class="settings-grid">
+              <div class="settings-card">
+                <div class="setting-row">
+                  <div class="setting-head">
+                    <span class="setting-head-left"><span data-px-icon="mobility" data-px-size="sm"></span>驾驶模式</span>
+                    <span class="setting-val-tag" id="setting-drive-val">自由驾驶</span>
+                  </div>
+                  <div class="chip-grid-2">
+                    <button type="button" class="tac-btn" data-driving-mode="classic">
+                      <span class="chip-main">经典驾驶</span>
+                      <span class="chip-sub">进退分离·原地转向</span>
+                    </button>
+                    <button type="button" class="tac-btn active" data-driving-mode="free">
+                      <span class="chip-main">自由驾驶</span>
+                      <span class="chip-sub">全方向自动转向</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-head">
+                    <span class="setting-head-left"><span data-px-icon="crosshair" data-px-size="sm"></span>方向辅助标记</span>
+                    <span class="setting-val-tag" id="setting-dir-assist-val">开启</span>
+                  </div>
+                  <div class="chip-grid-2">
+                    <button type="button" class="tac-btn active" data-dir-assist="on">开启车头金标</button>
+                    <button type="button" class="tac-btn" data-dir-assist="off">关闭辅助标记</button>
+                  </div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-head">
+                    <span class="setting-head-left"><span data-px-icon="music" data-px-size="sm"></span>背景音乐</span>
+                    <span class="setting-val-tag" id="setting-bgm-val">70%</span>
+                  </div>
+                  <div class="chip-grid-4">
+                    <button type="button" class="tac-btn" data-bgm-vol="0">关</button>
+                    <button type="button" class="tac-btn" data-bgm-vol="0.35">低</button>
+                    <button type="button" class="tac-btn active" data-bgm-vol="0.7">中</button>
+                    <button type="button" class="tac-btn" data-bgm-vol="1">高</button>
+                  </div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-head">
+                    <span class="setting-head-left"><span data-px-icon="sound_on" data-px-size="sm"></span>战斗音效</span>
+                    <span class="setting-val-tag" id="setting-sfx-val">100%</span>
+                  </div>
+                  <div class="chip-grid-4">
+                    <button type="button" class="tac-btn" data-sfx-vol="0">关</button>
+                    <button type="button" class="tac-btn" data-sfx-vol="0.4">低</button>
+                    <button type="button" class="tac-btn" data-sfx-vol="0.75">中</button>
+                    <button type="button" class="tac-btn active" data-sfx-vol="1">高</button>
+                  </div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-head">
+                    <span class="setting-head-left"><span data-px-icon="engine" data-px-size="sm"></span>重型引擎轰鸣</span>
+                    <span class="setting-val-tag" id="setting-engine-val">开启</span>
+                  </div>
+                  <div class="chip-grid-2">
+                    <button type="button" class="tac-btn active" data-engine-sfx="on">开启引擎声</button>
+                    <button type="button" class="tac-btn" data-engine-sfx="off">仅炮击音效</button>
+                  </div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-head">
+                    <span class="setting-head-left"><span data-px-icon="firepower" data-px-size="sm"></span>镜头震动强度</span>
+                    <span class="setting-val-tag" id="setting-shake-val">中</span>
+                  </div>
+                  <div class="chip-grid-4">
+                    <button type="button" class="tac-btn" data-shake-intensity="0">关</button>
+                    <button type="button" class="tac-btn" data-shake-intensity="0.5">轻</button>
+                    <button type="button" class="tac-btn active" data-shake-intensity="1">中</button>
+                    <button type="button" class="tac-btn" data-shake-intensity="1.4">强</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="settings-card">
+                <div class="setting-row">
+                  <div class="setting-head">
+                    <span class="setting-head-left"><span data-px-icon="star" data-px-size="sm"></span>特效等级</span>
+                    <span class="setting-val-tag" id="setting-fx-val">高</span>
+                  </div>
+                  <div class="chip-grid-3">
+                    <button type="button" class="tac-btn" data-fx-quality="low">低 · 流畅</button>
+                    <button type="button" class="tac-btn" data-fx-quality="medium">中 · 均衡</button>
+                    <button type="button" class="tac-btn active" data-fx-quality="high">高 · 震撼</button>
+                  </div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-head">
+                    <span class="setting-head-left"><span data-px-icon="touch" data-px-size="sm"></span>触控摇杆面板</span>
+                    <span class="setting-val-tag" id="setting-touch-val">自动</span>
+                  </div>
+                  <div class="chip-grid-3">
+                    <button type="button" class="tac-btn active" data-touch-mode="auto">自动</button>
+                    <button type="button" class="tac-btn" data-touch-mode="always">始终开启</button>
+                    <button type="button" class="tac-btn" data-touch-mode="off">关闭</button>
+                  </div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-head">
+                    <span class="setting-head-left"><span data-px-icon="touch" data-px-size="sm"></span>摇杆尺寸</span>
+                    <span class="setting-val-tag" id="setting-stick-size-val">标准</span>
+                  </div>
+                  <div class="chip-grid-3">
+                    <button type="button" class="tac-btn" data-stick-size="0.85">小</button>
+                    <button type="button" class="tac-btn active" data-stick-size="1">标准</button>
+                    <button type="button" class="tac-btn" data-stick-size="1.18">大</button>
+                  </div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-head">
+                    <span class="setting-head-left"><span data-px-icon="touch" data-px-size="sm"></span>摇杆透明度</span>
+                    <span class="setting-val-tag" id="setting-stick-opacity-val">85%</span>
+                  </div>
+                  <div class="chip-grid-3">
+                    <button type="button" class="tac-btn" data-stick-opacity="0.55">低 (55%)</button>
+                    <button type="button" class="tac-btn active" data-stick-opacity="0.85">中 (85%)</button>
+                    <button type="button" class="tac-btn" data-stick-opacity="1">高 (100%)</button>
+                  </div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-head">
+                    <span class="setting-head-left"><span data-px-icon="controls" data-px-size="sm"></span>摇杆灵敏度</span>
+                    <span class="setting-val-tag" id="setting-stick-sens-val">标准</span>
+                  </div>
+                  <div class="chip-grid-3">
+                    <button type="button" class="tac-btn" data-stick-sens="0.75">低</button>
+                    <button type="button" class="tac-btn active" data-stick-sens="1">标准</button>
+                    <button type="button" class="tac-btn" data-stick-sens="1.3">高</button>
+                  </div>
+                </div>
+
+                <div class="setting-row">
+                  <div class="setting-head">
+                    <span class="setting-head-left"><span data-px-icon="controls" data-px-size="sm"></span>操作指南</span>
+                  </div>
+                  <div class="controls-guide-list">
+                    <div class="guide-item">
+                      <span data-px-icon="controls" data-px-size="sm"></span>
+                      <span id="guide-desktop-text">键鼠(自由)：WASD 全向移动 · 鼠标瞄准 · 左键/空格开火 · Q 烟雾 · E 炮击</span>
+                    </div>
+                    <div class="guide-item">
+                      <span data-px-icon="touch" data-px-size="sm"></span>
+                      <span id="guide-touch-text">触控(自由)：左摇杆全向移动 · 右摇杆瞄准松手开火 · 右侧技能</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Pinned Bottom Launch Bar -->
+        <div class="start-row">
+          <div class="controls-summary" id="controls-summary">
+            <span data-px-icon="controls" data-px-size="sm"></span>
+            <span id="controls-summary-text">键鼠(自由)：WASD 全向移动 · 鼠标瞄准 · 左键/空格开火 · Q 烟雾 · E 炮击</span>
+          </div>
+          <button class="start-btn" id="btn-start" data-gate="loading" disabled>装甲预热中...</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- IN-GAME HUD -->
+    <div id="hud-screen" class="hidden">
+      <div id="low-hp-vignette"></div>
+      <div id="damage-vignette"></div>
+      <div id="damage-dir-layer" aria-hidden="true"></div>
+      <div class="minimap-wrap">
+        <canvas id="minimap-canvas" width="146" height="100"></canvas>
+        <div class="minimap-caption" id="minimap-caption">春·绿野 · 晴朗</div>
+      </div>
+
+      <div class="hud-topbar">
+        <div class="team-score blue">
+          <span class="score-label">我方</span>
+          <span class="score-num" id="score-blue">0</span>
+        </div>
+        <div class="match-center">
+          <div class="match-timer" id="match-timer">03:00</div>
+          <div class="zone-status" id="zone-status">中央据点：争夺中</div>
+        </div>
+        <div class="team-score red">
+          <span class="score-num" id="score-red">0</span>
+          <span class="score-label">敌方</span>
+        </div>
+      </div>
+
+      <div class="hud-utils">
+        <button class="util-btn" id="btn-mute">音效: 开</button>
+        <button class="util-btn" id="btn-menu">撤退</button>
+      </div>
+
+      <div id="kill-feed"></div>
+      <div id="tactical-banner">远程炮火支援已就绪！</div>
+      <div id="streak-banner" aria-live="polite">
+        <span class="streak-title" id="streak-title">击毁目标</span>
+        <span class="streak-sub" id="streak-sub">敌军-1</span>
+      </div>
+
+      <!-- Tactical Radio Quick-Command Bar -->
+      <div id="radio-cmd-bar" aria-label="战术无线电快捷指令">
+        <button type="button" class="radio-toggle-btn" id="radio-cmd-toggle" aria-expanded="true">
+          <span class="radio-toggle-left">
+            <span class="radio-led" aria-hidden="true"></span>
+            <span data-px-icon="radio" data-px-size="sm"></span>
+            <span>战术电台</span>
+          </span>
+          <span class="radio-caret" id="radio-cmd-caret">-</span>
+        </button>
+        <div class="radio-cmd-list" id="radio-cmd-list">
+          <button type="button" class="radio-cmd-btn" data-radio-cmd="focus" style="--cmd-accent:#ff6b4a;">
+            <span class="radio-key">1</span>
+            <span data-px-icon="crosshair" data-px-size="sm"></span>
+            <span class="radio-cmd-label">集火目标</span>
+          </button>
+          <button type="button" class="radio-cmd-btn" data-radio-cmd="backup" style="--cmd-accent:#46a8ff;">
+            <span class="radio-key">2</span>
+            <span data-px-icon="armor" data-px-size="sm"></span>
+            <span class="radio-cmd-label">请求支援</span>
+          </button>
+          <button type="button" class="radio-cmd-btn" data-radio-cmd="flank" style="--cmd-accent:#f2a93b;">
+            <span class="radio-key">3</span>
+            <span data-px-icon="mobility" data-px-size="sm"></span>
+            <span class="radio-cmd-label">注意侧翼</span>
+          </button>
+          <button type="button" class="radio-cmd-btn" data-radio-cmd="nice" style="--cmd-accent:#69d96b;">
+            <span class="radio-key">4</span>
+            <span data-px-icon="star" data-px-size="sm"></span>
+            <span class="radio-cmd-label">干得漂亮</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Tactical Radio Comms Toast -->
+      <div id="radio-toast" class="team-blue" aria-live="polite">
+        <span class="radio-eq" aria-hidden="true"><span></span><span></span><span></span></span>
+        <span data-px-icon="radio" data-px-size="sm"></span>
+        <span class="radio-toast-sender" id="radio-toast-sender">无畏车长</span>
+        <span class="radio-toast-sep">:</span>
+        <span class="radio-toast-msg" id="radio-toast-msg">集火目标！</span>
+      </div>
+
+      <!-- Player Status Bar -->
+      <div class="player-hud" id="hud-p1">
+        <div class="hud-tank-meta">
+          <div class="hud-tank-title">
+            <span id="p1-name">M1A2 艾布拉姆斯</span>
+            <span id="p1-hp-text" style="font-family:var(--font-num);">100%</span>
+          </div>
+          <div class="bar-wrap"><div class="bar-fill hp" id="p1-hp-bar" style="width:100%;"></div></div>
+          <div class="bar-wrap" style="height:6px;"><div class="bar-fill reload" id="p1-reload-bar" style="width:100%;"></div></div>
+          <div class="hud-drive-telemetry" aria-label="载具速度与档位">
+            <span class="hud-gear-badge" id="p1-gear-badge">驻车</span>
+            <span class="hud-speed-readout"><span id="p1-speed-val">0</span><span class="hud-speed-unit">KM/H</span></span>
+            <span class="hud-drive-mode-tag" id="p1-drive-mode">自由</span>
+          </div>
+        </div>
+        <div class="hud-abilities">
+          <button class="ability-box ready" id="p1-smoke-btn">
+            <span class="ability-key">[Q]</span>
+            <span class="ability-name"><span data-px-icon="smoke" data-px-size="sm"></span>烟雾弹</span>
+            <span class="ability-state" id="p1-smoke-state">就绪</span>
+          </button>
+          <button class="ability-box" id="p1-arty-btn">
+            <span class="ability-key" id="p1-arty-key">[E] 2/2</span>
+            <span class="ability-name"><span data-px-icon="artillery" data-px-size="sm"></span>远程炮击</span>
+            <span class="ability-state" id="p1-arty-state">0%</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Dual-Stick Touch Controls -->
+      <div id="touch-controls" class="hidden">
+        <div class="stick-zone mode-free" id="stick-move-zone">
+          <div class="stick-base">
+            <div class="stick-axis-hints" aria-hidden="true">
+              <span class="stick-axis-hint up">进</span>
+              <span class="stick-axis-hint down">退</span>
+              <span class="stick-axis-hint left">左</span>
+              <span class="stick-axis-hint right">右</span>
+            </div>
+            <div class="stick-knob" id="stick-move-knob"></div>
+            <div class="stick-label" id="stick-move-label">全向移动</div>
+          </div>
+        </div>
+
+        <div class="touch-abilities">
+          <button type="button" class="touch-ability-btn ready" id="touch-smoke-btn">
+            <span class="touch-ab-title">烟雾</span>
+            <span class="touch-ab-sub" id="touch-smoke-sub">就绪</span>
+          </button>
+          <button type="button" class="touch-ability-btn" id="touch-arty-btn">
+            <span class="touch-ab-title">炮击</span>
+            <span class="touch-ab-sub" id="touch-arty-sub">0%</span>
+            <span class="touch-ab-count" id="touch-arty-count">2/2</span>
+          </button>
+        </div>
+
+        <button type="button" class="touch-fire-btn ready" id="touch-fire-btn" aria-label="开火">
+          <span class="touch-fire-inner">
+            <svg class="touch-fire-icon" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+              <rect x="7" y="1" width="2" height="4" fill="currentColor" />
+              <rect x="7" y="11" width="2" height="4" fill="currentColor" />
+              <rect x="1" y="7" width="4" height="2" fill="currentColor" />
+              <rect x="11" y="7" width="4" height="2" fill="currentColor" />
+              <rect x="4" y="3" width="8" height="2" fill="currentColor" />
+              <rect x="4" y="11" width="8" height="2" fill="currentColor" />
+              <rect x="3" y="4" width="2" height="8" fill="currentColor" />
+              <rect x="11" y="4" width="2" height="8" fill="currentColor" />
+              <rect x="7" y="7" width="2" height="2" fill="currentColor" />
+            </svg>
+            <span class="touch-fire-title">开火</span>
+            <span class="touch-fire-sub" id="touch-fire-sub">就绪</span>
+          </span>
+        </button>
+
+        <div class="stick-zone" id="stick-aim-zone">
+          <div class="stick-base">
+            <div class="stick-knob" id="stick-aim-knob"></div>
+            <div class="stick-label">瞄准·松手开火</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- GAME OVER / POST-MATCH SUMMARY SCREEN -->
+    <div id="gameover-screen" class="hidden">
+      <div class="gameover-card" id="go-card">
+        <div class="go-header-row">
+          <div class="go-title-col">
+            <div class="gameover-title victory" id="go-title">战斗胜利</div>
+            <div class="go-subtitle" id="go-subtitle">我方装甲纵队完全控制了战区！</div>
+          </div>
+          <div class="go-grade-box">
+            <span class="go-grade-letter grade-S" id="go-grade">S</span>
+            <div class="go-grade-meta">
+              <span class="go-grade-lbl">个人战力评级</span>
+              <span class="go-grade-score" id="go-combat-score">0 分</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="go-mvp-card hidden" id="go-mvp-card">
+          <div class="go-mvp-left">
+            <span class="go-mvp-tag">MVP</span>
+            <span class="go-mvp-name" id="go-mvp-name">无畏车长</span>
+            <span class="go-mvp-tank" id="go-mvp-tank">M1A2</span>
+          </div>
+          <div class="go-mvp-stats" id="go-mvp-stats">击毁 0 · 伤害 0 · 0 分</div>
+        </div>
+
+        <div class="gameover-stats">
+          <div>
+            <div class="go-stat-val" id="go-score">15 : 8</div>
+            <div class="go-stat-lbl">最终比分</div>
+          </div>
+          <div>
+            <div class="go-stat-val" id="go-kills">0 / 0</div>
+            <div class="go-stat-lbl">击毁 / 助攻</div>
+          </div>
+          <div>
+            <div class="go-stat-val" id="go-damage">0</div>
+            <div class="go-stat-lbl">累计伤害</div>
+          </div>
+          <div>
+            <div class="go-stat-val" id="go-rank">#1</div>
+            <div class="go-stat-lbl">全场排名</div>
+          </div>
+        </div>
+
+        <div class="go-xp-panel">
+          <div class="go-xp-head">
+            <span id="go-xp-level">Lv.1</span>
+            <span class="go-xp-gain" id="go-xp-gain">+0 EXP</span>
+            <span class="go-levelup-tag hidden" id="go-levelup-tag">等级提升!</span>
+          </div>
+          <div class="xp-track"><div class="xp-fill" id="go-xp-fill" style="width:0%"></div></div>
+          <div class="go-subtitle" id="go-xp-detail">基础 60 · 战功 0</div>
+          <div class="go-unlocks-strip hidden" id="go-unlocks"></div>
+        </div>
+
+        <div class="go-teams-grid">
+          <div class="go-team-panel blue">
+            <div class="go-team-head">
+              <span>我方蓝军</span>
+              <span id="go-team-blue-score">0</span>
+            </div>
+            <table class="go-scoreboard">
+              <thead>
+                <tr>
+                  <th>车长</th>
+                  <th class="col-tank">战车</th>
+                  <th>K/A</th>
+                  <th>伤害</th>
+                  <th>评分</th>
+                </tr>
+              </thead>
+              <tbody id="go-team-blue-body"></tbody>
+            </table>
+          </div>
+          <div class="go-team-panel red">
+            <div class="go-team-head">
+              <span>敌方红军</span>
+              <span id="go-team-red-score">0</span>
+            </div>
+            <table class="go-scoreboard">
+              <thead>
+                <tr>
+                  <th>车长</th>
+                  <th class="col-tank">战车</th>
+                  <th>K/A</th>
+                  <th>伤害</th>
+                  <th>评分</th>
+                </tr>
+              </thead>
+              <tbody id="go-team-red-body"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="gameover-actions">
+          <button class="start-btn" id="btn-rematch">再来一局</button>
+          <button class="tac-btn" id="btn-back-title" style="min-height:46px;padding:10px 22px;">返回主菜单</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="dist/bundle.js"></script>
+</body>
+</html>

@@ -1,0 +1,8 @@
+{
+  "name":"pixel-armor-frontline",
+  "version":"0.1.0",
+  "private":true,
+  "license":"MIT",
+  "scripts":{"build":"node build.mjs","start":"node build.mjs --serve"},
+  "devDependencies":{"esbuild":"0.25.5","phaser":"4.2.1"}
+}
